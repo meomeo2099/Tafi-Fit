@@ -17,7 +17,7 @@ void main() {
       return null;
     });
     await tester.pumpWidget(const MaterialApp(home: app.Startup()));
-    expect(find.text('Tafi Fit 4.1.2'), findsOneWidget);
+    expect(find.text('Tafi Fit 4.1.3'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     pending.complete();
     await tester.pump(const Duration(seconds: 9));

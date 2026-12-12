@@ -12,16 +12,15 @@ def mobile():
     if not (root/'android/app/src/main/AndroidManifest.xml').exists() or not (root/'ios/Runner/Info.plist').exists():
         subprocess.run(['flutter','create','--no-pub','--org','vn.tafi','--project-name','tafi_fit','--platforms','android,ios','.'],cwd=root,check=True)
     manifest='android/app/src/main/AndroidManifest.xml'
-    # Refresh a platform project already generated for the 4.1.0 beta.
     generated=root/manifest
-    generated.write_text(generated.read_text().replace('android:label="Tafi Fit 4.1"', 'android:label="Tafi Fit 4.1.1"'))
-    generated.write_text(generated.read_text().replace('android:label="Tafi Fit 4.1.1"', 'android:label="Tafi Fit 4.1.2"'))
-    if 'android:label="Tafi Fit 4.1.2"' not in generated.read_text():
+    for old in ['4.1','4.1.1','4.1.2']:
+        generated.write_text(generated.read_text().replace(f'android:label="Tafi Fit {old}"', 'android:label="Tafi Fit 4.1.3"'))
+    if 'android:label="Tafi Fit 4.1.3"' not in generated.read_text():
         patch(manifest,'    <application\n        android:label="tafi_fit"','''    <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
     <application
         android:allowBackup="false"
-        android:label="Tafi Fit 4.1.2"''')
+        android:label="Tafi Fit 4.1.3"''')
     patch(manifest,'<queries>','<queries>\n        <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>')
     patch(manifest,'@mipmap/ic_launcher','@drawable/tafi')
     (root/'android/app/src/main/res/drawable/tafi.xml').write_bytes((root/'tool/tafi.xml').read_bytes())
@@ -41,11 +40,11 @@ def mobile():
     </application>""")
     gradle='android/app/build.gradle.kts'
     project=root/gradle
-    project.write_text(project.read_text().replace('applicationIdSuffix = ".native41"', 'applicationIdSuffix = ".native411"'))
-    project.write_text(project.read_text().replace('applicationIdSuffix = ".native411"', 'applicationIdSuffix = ".native412"'))
-    patch(gradle,'defaultConfig {','defaultConfig {\n        applicationIdSuffix = ".native412"')
-    if 'io.flutter.embedding.android.EnableImpeller' not in generated.read_text():
-        patch(manifest, '<activity', '<meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false"/>\n        <activity')
+    for old in ['native41','native411','native412']:
+        project.write_text(project.read_text().replace(f'applicationIdSuffix = ".{old}"', 'applicationIdSuffix = ".native413"'))
+    shutil.copyfile(root/'tool/proguard-rules.pro',root/'android/app/proguard-rules.pro')
+    patch(gradle,'defaultConfig {','defaultConfig {\n        applicationIdSuffix = ".native413"')
+    patch(gradle,'release {','release {\n            proguardFiles("proguard-rules.pro")')
     patch(gradle,'compileOptions {','compileOptions {\n        isCoreLibraryDesugaringEnabled = true')
     patch(gradle,'flutter {','dependencies { coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5") }\n\nflutter {')
     test=root/'test/widget_test.dart'

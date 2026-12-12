@@ -163,7 +163,7 @@ class _Startup extends State<Startup> {
               children: [
                 const Icon(Icons.fitness_center, color: lime, size: 48),
                 const SizedBox(height: 16),
-                heading('Tafi Fit 4.1.2'),
+                heading('Tafi Fit 4.1.3'),
                 const SizedBox(height: 24),
                 if (error == null) const LinearProgressIndicator(color: lime),
                 const SizedBox(height: 16),

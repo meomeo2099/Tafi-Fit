@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Test an isolated emulator with the same APK that goes to testers.
 set -eu
-pkg=vn.tafi.tafi_fit.native412
-adb install -r Tafi-Fit-4.1.2-Universal.apk
+pkg=vn.tafi.tafi_fit.native413
+adb install -r Tafi-Fit-4.1.3-Universal.apk
 adb shell input keyevent 82
 for attempt in 1 2; do
   adb shell am force-stop "$pkg"
