@@ -1,3 +1,4 @@
+import { variants, originalGear, originalVi, equipment } from './catalog.mjs'
 // Angles in image pixels, not independently normalised x and y.
 export const joints = {
   knee: [23, 25, 27],
@@ -172,9 +173,33 @@ export const exercises = rows.map(([name, group, view, key, start, turn, tip], i
   start,
   turn,
   tip,
+  family: id,
+  vi: originalVi[id],
+  gear: equipment[originalGear[id]],
   muscle: muscles[id],
   front: ['Chính diện', 'Từ đầu ghế'].includes(view),
 }))
+for (const [family, gear, name, vi, tip, start, turn, pattern, view, key] of variants) {
+  const base = exercises[family]
+  exercises.push({
+    ...base,
+    id: exercises.length,
+    family,
+    gear: equipment[gear],
+    name,
+    vi,
+    tip,
+    start,
+    turn,
+    pattern,
+    unilateral: /một (tay|chân)|Chọn bên|Chọn chân|Chọn tay|bên bước|chân trụ|Chọn một chân/i.test(
+      vi + ' ' + tip,
+    ),
+    view: view ?? base.view,
+    key: key ?? base.key,
+    front: view ? ['Chính diện', 'Từ đầu ghế', 'Từ sau', 'Dọc thân'].includes(view) : base.front,
+  })
+}
 export const visible = (p) => p && p[2] >= 0.5 && p[0] > 0.005 && p[0] < 0.995 && p[1] > 0.005 && p[1] < 0.995
 export function angle(a, b, c, w, h) {
   const dir = (p) => Math.atan2((p[1] - b[1]) * h, (p[0] - b[0]) * w)
@@ -196,7 +221,7 @@ export function measure(points, ex, w, h, side) {
 }
 export function framing(p, ex, side, w, h) {
   const ids = joints[ex.key].map((k) => (k % 2 ? k + side : k - side))
-  if ([0, 2, 8, 9].includes(ex.id)) ids.push(11 + side, 27 + side, 31 + side)
+  if ([0, 2, 8, 9].includes(ex.family)) ids.push(11 + side, 27 + side, 31 + side)
   if (ex.front) ids.push(...ids.map((i) => (i % 2 ? i + 1 : i - 1)))
   if (ids.some((i) => !visible(p[i]))) return 'Lùi máy để thấy đủ các khớp'
   if ([11, 12, 23, 24].every((i) => visible(p[i]))) {
@@ -290,7 +315,12 @@ export class Counter {
       this.phase = 2
       this.confirmed = true
     }
-    if ([0, 8].includes(this.ex.id) && !this.confirmed && a <= turn + 12 && Math.abs(a - this.edge) >= 30) {
+    if (
+      [0, 8].includes(this.ex.family) &&
+      !this.confirmed &&
+      a <= turn + 12 &&
+      Math.abs(a - this.edge) >= 30
+    ) {
       this.nearSince ??= t
       if (t - this.nearSince >= 0.18) {
         this.phase = 2

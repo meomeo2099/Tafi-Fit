@@ -1,6 +1,8 @@
-# Tafi Fit · 0.6.0 thử nghiệm
+# Tafi Fit · 3.0.0 thử nghiệm
 
-Ứng dụng phân tích video tập gym trên điện thoại. Flutter mở giao diện web cục bộ, MediaPipe Pose Landmarker Lite chạy ngay trên thiết bị. 30 bài có hình minh họa, nhóm cơ mục tiêu, gợi ý đặt máy và bộ đếm dựa trên góc khớp. [Lộ trình và tiêu chí thử nghiệm](ROADMAP.md)
+Ứng dụng phân tích video tập gym trên điện thoại. Flutter mở giao diện web cục bộ, MediaPipe Pose Landmarker Lite chạy ngay trên thiết bị. [112 bài và biến thể](CATALOG.md) có tên Việt và Anh, bộ lọc dụng cụ, nhóm cơ mục tiêu, gợi ý đặt máy và bộ đếm dựa trên góc khớp. [Lộ trình và tiêu chí thử nghiệm](ROADMAP.md)
+
+30 bài gốc và 82 biến thể dùng chung 30 hình minh họa theo nhóm cơ. Ảnh có thể khác tư thế hoặc dụng cụ. Các biến thể kế thừa cách đo theo nhóm chuyển động, với ngưỡng đếm và gợi ý đặt máy theo từng bài. Chưa kiểm chứng từng biến thể bằng video thực tế.
 
 ## Dùng thử
 
@@ -17,7 +19,7 @@
 
 - Bản Android thử nghiệm cho ARM64, Android 7.0 trở lên, cần WebView hiện đại hỗ trợ WebGL, WebAssembly và MediaRecorder. Kiểm tra quyền camera nếu không mở được. Khi thiết bị không giải mã được video, thử MP4 H.264. Chưa xác minh trên điện thoại thật.
 - Ứng dụng lấy khoảng 10 mẫu mỗi giây khi phân tích video, lọc góc và xác nhận chu kỳ qua hai ngưỡng. Đo một bên ổn định cho mỗi chu kỳ. Không tự nhận diện bài, không đo tải trọng, không chấm điểm an toàn. Khớp khuất, góc xiên, chuyển động nhanh và máy tập có thể làm kết quả sai. Chưa có bộ đối chứng 20 clip mỗi bài. Chưa đạt chuẩn phát hành 1.0.
-- 70 kiểm thử tự động dùng góc và tọa độ giả lập. Đã thử luồng nhập, camera mô phỏng và xuất video bằng Chromium. Ba clip Pexels dùng để hiệu chỉnh gồm squat 8837221 (5 rep), squat 4838220 (2 rep, một lần ước tính) và chống đẩy 4964649 (3 rep trọn vẹn, đầu clip dở dang). Đây là kết quả quan sát trên Chromium, chưa phải đánh giá độc lập.
+- 235 kiểm thử tự động dùng góc và tọa độ giả lập. Đã thử luồng nhập, camera mô phỏng và xuất video bằng Chromium. Ba clip Pexels dùng để hiệu chỉnh gồm squat 8837221 (5 rep), squat 4838220 (2 rep, một lần ước tính) và chống đẩy 4964649 (3 rep trọn vẹn, đầu clip dở dang). Đây là kết quả quan sát trên Chromium, chưa phải đánh giá độc lập.
 - iOS dùng chung mã nguồn và cần thử trên máy thật. Chưa có IPA ký phân phối.
 - Video và mô hình không gửi lên máy chủ từ bộ phân tích. Flutter chỉ phục vụ tài nguyên ứng dụng trên địa chỉ loopback của máy. Giọng nói phụ thuộc bộ tổng hợp giọng của thiết bị. Tệp xuất có thể nằm trong bộ nhớ đệm khi chia sẻ.
 

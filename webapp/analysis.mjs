@@ -1,4 +1,4 @@
-import { angle, visible } from './engine.mjs'
+import { angle, visible, exercises } from './engine.mjs'
 
 export const phases = [
   'Hạ người|Đứng lên',
@@ -32,6 +32,7 @@ export const phases = [
   'Co chân|Duỗi chân',
   'Gập bụng|Hạ người',
 ].map((s) => s.split('|'))
+for (const e of exercises.slice(phases.length)) phases.push(e.pattern?.split('|') ?? phases[e.family])
 const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length
 const quantile = (a, q) => [...a].sort((x, y) => x - y)[Math.round((a.length - 1) * q)]
 const median = (a) => quantile(a, 0.5)
@@ -85,36 +86,37 @@ export function annotate(ex, rep, frames) {
     elbow = series('elbow'),
     arm = series('upperArm'),
     body = series('torso')
-  if ([0, 8, 9, 26].includes(ex.id)) {
+  if ([0, 8, 9, 26].includes(ex.family)) {
     const depth = valid
       .filter((f) => Math.abs(f.t - rep.turn) < 0.22)
       .map((f) => f.info?.depth)
       .filter(Number.isFinite)
-    if ([0, 8].includes(ex.id) && depth.length >= 2 && median(depth) < -12)
+    if ([0, 8].includes(ex.family) && depth.length >= 2 && median(depth) < -12)
       cue('Ở điểm thấp nhất, hông còn cao hơn gối trong hình.', 23)
     if (enough(tilt) && swing(tilt) > 32)
       cue('Góc thân thay đổi ' + swing(tilt) + '°. Xem lại tư thế nghiêng thân.', 11)
-  } else if (ex.id === 2 && enough(body)) {
+  } else if (ex.family === 2 && ex.name !== 'Knee push-up' && enough(body)) {
     const deviation = Math.round(180 - quantile(body, 0.2))
     if (deviation > 18)
       cue('Trục vai – hông – cổ chân lệch khoảng ' + deviation + '° so với đường thẳng.', 23)
-  } else if ([1, 5, 7].includes(ex.id)) {
+  } else if ([1, 5].includes(ex.family) || (ex.family === 7 && !ex.name.toLowerCase().includes('dip'))) {
     if (enough(arm) && swing(arm) > 18)
       cue('Cánh tay trên di chuyển ' + swing(arm) + '° so với thân. Xem lại vị trí khuỷu.', 13)
     if (enough(tilt) && swing(tilt) > 13)
       cue('Thân dao động ' + swing(tilt) + '° trong lúc di chuyển tạ.', 11)
-  } else if ([4, 10, 17, 18].includes(ex.id) && enough(elbow) && swing(elbow) > 24) {
+  } else if ([4, 10, 17, 18].includes(ex.family) && enough(elbow) && swing(elbow) > 24) {
     cue('Góc khuỷu thay đổi ' + swing(elbow) + '° trong rep.', 13)
-  } else if ([3, 11, 12, 25].includes(ex.id) && enough(body)) {
+  } else if ([3, 11, 12, 25].includes(ex.family) && enough(body)) {
     const top = Math.round(quantile(body, 0.9))
-    if ([11, 12].includes(ex.id) && top < 155)
+    if (['Glute bridge', 'Hip thrust'].includes(ex.name) && top < 155)
       cue('Góc vai – hông – cổ chân lớn nhất khoảng ' + top + '°. Kiểm tra lại góc máy.', 23)
-  } else if ([21, 22, 23, 24, 27, 28].includes(ex.id) && enough(tilt) && swing(tilt) > 18) {
+  } else if ([21, 22, 23, 24, 27, 28].includes(ex.family) && enough(tilt) && swing(tilt) > 18) {
     cue('Thân dao động ' + swing(tilt) + '° trong rep.', 11)
   }
   const differences = valid.map((f) => f.diff).filter(Number.isFinite)
-  const diff = ex.front && enough(differences) ? Math.round(quantile(differences, 0.75)) : null
-  if (diff != null && diff >= 18)
+  const diff =
+    !ex.unilateral && ex.front && enough(differences) ? Math.round(quantile(differences, 0.75)) : null
+  if (!ex.unilateral && diff != null && diff >= 18)
     cue('Hai bên lệch khoảng ' + diff + '°. Kiểm tra vị trí máy và nhịp hai bên.', ex.key === 'arm' ? 11 : 13)
   if (Math.min(rep.turn - rep.start, rep.end - rep.turn) < 0.32)
     cue('Một pha dưới 0,32 giây. Xem chậm để kiểm tra.')

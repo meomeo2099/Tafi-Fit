@@ -1,10 +1,14 @@
 # Tafi Fit · Lộ trình phát triển
 
-Ngày lập 12/12/2026 · Đã có bản thử nghiệm 0.6.0, đang chờ đối chứng thực tế · [Về trang dự án](README.md)
+Ngày lập 12/12/2026 · Đã có bản thử nghiệm 3.0.0, đang chờ đối chứng thực tế · [Về trang dự án](README.md)
 
 **Mốc đầu tiên** là mở một video squat đã quay trên điện thoại, nhìn thấy khung xương bám theo người tập và chạm vào từng rep để xem lại. Người dùng chọn bài trước khi phân tích. Video được xử lý trên máy.
 
-## Các mốc bàn giao
+## Phiên bản 3.0 · Mở rộng 100+ bài
+
+Bản dựng thử nghiệm hiện có [112 bài và biến thể](CATALOG.md), gồm 30 bài gốc và 82 biến thể. Có hướng dẫn quay, tìm kiếm tiếng Việt và tiếng Anh, lọc nhóm cơ và dụng cụ, nhận xét và bộ đếm theo nhóm chuyển động. Mốc danh mục đã đạt. Kiểm chứng trên thiết bị thật và video độc lập vẫn còn mở.
+
+## Kế hoạch ban đầu và tiêu chí kiểm chứng
 
 Ước tính cho một lập trình viên làm toàn thời gian, có điện thoại để thử và có sẵn người hỗ trợ quay mẫu. Tuần 1 bắt đầu khi triển khai. Các mốc dưới đây là mục tiêu để lập kế hoạch. Sau mỗi đợt thử, cập nhật tiến độ và ghi lý do nếu cần đổi phạm vi.
 
@@ -17,7 +21,7 @@ Ngày lập 12/12/2026 · Đã có bản thử nghiệm 0.6.0, đang chờ đố
 | Tuần 10–12 | 0.5 · Tối đa 15 bài | Mở rộng theo nhóm chuyển động, thử 5 bài đầu trên iPhone | Có thiết bị iOS, môi trường macOS và cấu hình ký. Nếu thiếu, ghi rõ phần iOS chưa kiểm thử |
 | Sau beta | 1.0 · Hướng tới 30 bài | Phát hành các bài đã kiểm chứng, bổ sung nhận xét kỹ thuật theo từng góc quay | Chốt số bài và ngày phát hành dựa trên kết quả beta |
 
-**Quy tắc cắt phạm vi** nếu thiếu video hoặc kết quả chưa ổn định, giữ số bài hiện tại. Lùi tính năng chấm điểm và mở rộng danh mục trước khi lùi phần kiểm thử. Các mốc 60 và 100+ bài chỉ xem xét sau 1.0.
+**Quy tắc cắt phạm vi** nếu thiếu video hoặc kết quả chưa ổn định, giữ số bài hiện tại. Lùi tính năng chấm điểm và mở rộng danh mục trước khi lùi phần kiểm thử. Đối chứng theo từng nhóm bài trước khi công bố độ chính xác.
 
 ## Hai tuần đầu
 

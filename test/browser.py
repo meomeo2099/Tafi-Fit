@@ -32,7 +32,15 @@ def run():
         page.route('**/vision_bundle.mjs',lambda r:r.fulfill(content_type='application/javascript',body=MODEL))
         page.goto('http://127.0.0.1:'+str(server.server_port))
         page.wait_for_selector('#list .row')
-        assert page.locator('#list .row').count()==30
+        assert page.locator('#list .row').count()==112
+        page.select_option('#gear',label='Xà')
+        page.fill('#search','treo xa')
+        assert page.locator('#list .row').count()==1
+        page.click('#list .row')
+        assert page.inner_text('#name')=='Hanging knee raise'
+        page.select_option('#gear',value='')
+        page.fill('#search','squat')
+        page.locator('#list .row').first.click()
         page.fill('#search','bung')
         assert 'Crunch' in page.inner_text('#list')
         page.fill('#search','')

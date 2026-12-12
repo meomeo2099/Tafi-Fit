@@ -41,12 +41,12 @@ const row = (title, sub, tag, act) => {
 let ex = exercises[0],
   filter = 'Tất cả'
 function picture(el, e) {
-  el.style.backgroundImage = 'url(art/' + (1 + Math.floor(e.id / 6)) + '.webp)'
-  el.style.backgroundPosition = (e.id % 3) * 50 + '% ' + (e.id % 6 >= 3 ? 100 : 0) + '%'
-  el.setAttribute('aria-label', e.name + ' · ' + e.muscle)
+  el.style.backgroundImage = 'url(art/' + (1 + Math.floor(e.family / 6)) + '.webp)'
+  el.style.backgroundPosition = (e.family % 3) * 50 + '% ' + (e.family % 6 >= 3 ? 100 : 0) + '%'
+  el.setAttribute('aria-label', 'Minh họa nhóm cơ · ' + e.muscle)
 }
 function exerciseRow(e) {
-  const btn = row(e.name, e.group + ' · ' + e.view, '›', () => select(e))
+  const btn = row(e.name, e.vi + ' · ' + e.gear, '›', () => select(e))
   const thumbnail = document.createElement('i')
   picture(thumbnail, e)
   btn.prepend(thumbnail)
@@ -56,18 +56,25 @@ function select(e) {
   ex = e
   $('group').textContent = e.group.toUpperCase() + '  /  ' + String(e.id + 1).padStart(2, '0')
   $('name').textContent = e.name
+  $('name').classList.toggle('long', e.name.length > 16)
+  $('variant').textContent = e.vi + ' · ' + e.gear
+  $('caption').hidden = e.id < 30
   $('metric').textContent = 'Góc đo · ' + labels[e.key]
   $('view').textContent = e.view
   $('tip').textContent = e.tip + ' Giữ máy cố định ở nơi đủ sáng.'
   $('muscle').textContent = e.muscle
   $('art').parentElement.classList.toggle(
     'wide',
-    [2, 4, 9, 10, 11, 12, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 28, 29].includes(e.id),
+    [2, 4, 9, 10, 11, 12, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 28, 29].includes(e.family),
   )
   picture($('art'), e)
   $('pattern').textContent = phases[e.id].join('  →  ') + ' · Cài đặt hiệp'
   $('guide').textContent =
-    (e.front ? 'Đặt máy đối diện, lấy đủ cả hai bên. ' : 'Đặt máy bên hông, phía tay hoặc chân muốn đo. ') +
+    (e.view === 'Từ sau'
+      ? 'Đặt máy sau lưng. '
+      : e.front
+        ? 'Đặt máy đối diện, lấy đủ cả hai bên. '
+        : 'Đặt máy bên hông, phía tay hoặc chân muốn đo. ') +
     'Theo dõi ' +
     labels[e.key].toLowerCase() +
     ' khi ' +
@@ -78,15 +85,19 @@ function select(e) {
   scrollTo({ top: 0, behavior: 'smooth' })
 }
 function list() {
-  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd')
+  const norm = (s) =>
+    s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd').replace(/[-\s]/g, '')
   const items = exercises.filter(
     (e) =>
       (filter === 'Tất cả' || e.group === filter) &&
-      norm(e.name + ' ' + e.group + ' ' + e.muscle).includes(norm($('search').value.trim())),
+      (!$('gear').value || $('gear').value === e.gear) &&
+      norm([e.name, e.group, e.muscle, e.vi, e.gear].join(' ')).includes(norm($('search').value.trim())),
   )
   $('total').textContent = items.length + ' bài'
   $('list').replaceChildren(...items.map(exerciseRow))
 }
+for (const gear of new Set(exercises.map((e) => e.gear))) $('gear').add(new Option(gear, gear))
+$('gear').onchange = list
 for (const g of ['Tất cả', ...new Set(exercises.map((e) => e.group))]) {
   const btn = document.createElement('button')
   btn.textContent = g
