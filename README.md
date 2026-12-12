@@ -1,8 +1,14 @@
-# Tafi Fit 4.1.0 • Native beta
+# Tafi Fit 4.1.1 • Native beta
 
 Flutter vẽ trực tiếp giao diện. Dart tính góc và đếm rep. CameraX trên Android và AVFoundation trên iOS cung cấp hình ảnh cho ML Kit Pose Detection native thông qua plugin Flutter. Kotlin và Swift đọc khung hình video đã lưu trên luồng riêng. Không khởi chạy máy chủ cục bộ, trình duyệt, WebView, JavaScript hay mô hình WASM.
 
-Ứng dụng dùng SQLite riêng trên máy. Bản thử Android `vn.tafi.tafi_fit.native41` cài song song với 4.0 vì chưa có khóa ký cũ. Giữ ứng dụng cũ để xem dữ liệu trước đây. Bản release CI dùng chữ ký thử nghiệm của máy build, chưa có khóa cập nhật cố định. iOS cần ký bằng Xcode.
+Ứng dụng dùng SQLite riêng trên máy. Bản thử Android `vn.tafi.tafi_fit.native411` cài song song với 4.1.0 vì chưa có khóa ký cũ. Giữ ứng dụng cũ để xem dữ liệu trước đây. Bản release CI dùng chữ ký thử nghiệm của máy build, chưa có khóa cập nhật cố định. iOS cần ký bằng Xcode.
+
+## Đếm rep 4.1.1
+
+Mỗi bên có bộ đếm riêng. Hai chu kỳ chồng nhau ít nhất nửa chu kỳ ngắn hơn và có thời điểm đảo chiều gần nhau được gộp thành một lần. Khi hai bên luân phiên, mỗi lần hoàn thành được tính riêng. Hiệu chỉnh theo trung vị ba lần trở về của mỗi bên, dung sai tối đa 2° và 6% khoảng giữa hai ngưỡng. Không siết ngưỡng sau ba rep. Mất dấu khớp quá 0,4 giây sẽ hủy chu kỳ dở dang.
+
+Nếu thiếu rep, dừng video ở cuối lần tập đó, chọn **Thêm rep tại vị trí đang xem** và xác nhận. Với hiệp trực tiếp, chọn **Thêm rep bị thiếu** sau khi kết thúc. Dấu trừ bỏ rep thêm tay. Các lần thêm tay chỉ cộng vào tổng số, không dùng làm mẫu hay tính góc. Đánh dấu **Đếm nhầm** hoặc **Chưa đủ rep** để loại một lần tự đếm. Số trên video và kết quả được cập nhật cùng nhau. Số thứ tự trong danh sách vẫn giữ cả lần bị loại để tiện xem lại.
 
 ## Dùng thử
 
@@ -21,7 +27,7 @@ Dùng Flutter 3.50.3, Java 21, iOS từ 15.5. Chạy trong bản sao sạch. Th�
 ```sh
 python3 tool/setup.py
 dart analyze lib
-flutter test test/native_test.dart
+flutter test test/native_test.dart test/rep_test.dart
 flutter build apk --release --target-platform android-arm,android-arm64,android-x64
 # macOS, CocoaPods
 flutter config --no-enable-swift-package-manager

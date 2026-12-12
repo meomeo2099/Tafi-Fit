@@ -39,7 +39,7 @@ class Sample {
   final List<int> ids;
   final double? value;
   final String phase;
-  final int count;
+  int count;
   final double? speed;
   Sample(
     this.t,
@@ -57,7 +57,17 @@ class Rep {
   final int side;
   final List<double> curve;
   final List<String> notes;
-  String label = '';
+  String _label = '';
+  String get label => _label;
+  void Function()? _onChange;
+  set label(String value) {
+    _label = value;
+    _onChange?.call();
+  }
+
+  bool get manual => side == -1;
+  Rep.manual(double time)
+    : this(time, time, time, 0, 0, 0, -1, const [], const ['Thêm thủ công']);
   bool get accepted => !['Đếm nhầm', 'Chưa đủ rep'].contains(label);
   Rep(
     this.start,
@@ -70,18 +80,20 @@ class Rep {
     this.curve,
     this.notes,
   );
-  Data json() => {
-    'start': start,
-    'turn': turn,
-    'end': end,
-    'range': range.round(),
-    'extreme': peak.round(),
-    'side': side,
-    'label': label,
-    'notes': notes,
-    'curve': curve,
-    'hold': hold,
-  };
+  Data json() => manual
+      ? {'manual': true, 'end': end, 'notes': notes, 'label': label}
+      : {
+          'start': start,
+          'turn': turn,
+          'end': end,
+          'range': range.round(),
+          'extreme': peak.round(),
+          'side': side,
+          'label': label,
+          'notes': notes,
+          'curve': curve,
+          'hold': hold,
+        };
 }
 
 double similarity(List a, List b) {
@@ -108,13 +120,114 @@ class Tracker {
   Tracker(this.ex, {this.adaptive = true, this.armCm});
   final history = <Sample>[];
   final reps = <Rep>[];
-  int? side;
+  late final _lanes = [
+    for (int s = 0; s < 2; s++) _Lane(ex, s, adaptive, armCm),
+  ];
+  int displaySide = 0;
+
+  // Simultaneous limbs describe one repetition. A new alternating stroke
+  // has its own extremum outside the preceding stroke's interval.
+  bool _duplicate(Rep r) {
+    for (final other in reps.reversed) {
+      if (other.end < r.start) break;
+      if (other.side == r.side || other.manual) continue;
+      final overlap =
+          math.min(other.end, r.end) - math.max(other.start, r.start);
+      final shorter = math.min(r.end - r.start, other.end - other.start);
+      if (overlap >= .5 * shorter &&
+          (other.turn - r.turn).abs() <= .42 * shorter)
+        return true;
+    }
+    return false;
+  }
+
+  void recount() {
+    int i = 0, count = 0;
+    for (final f in history) {
+      while (i < reps.length && reps[i].end <= f.t) {
+        if (reps[i++].accepted) count++;
+      }
+      f.count = count;
+    }
+  }
+
+  bool get unfinished => _lanes.any(
+    (lane) => lane.turned && (reps.isEmpty || lane.tip > reps.last.end),
+  );
+
+  void addManual(double time) {
+    if (history.isEmpty) return;
+    final r = Rep.manual(
+      time.clamp(history.first.t, history.last.t).toDouble(),
+    );
+    final next = reps.indexWhere((x) => x.end > r.end);
+    reps.insert(next < 0 ? reps.length : next, r);
+    recount();
+  }
+
+  void removeManual(Rep r) {
+    if (r.manual) {
+      reps.remove(r);
+      recount();
+    }
+  }
+
+  Sample add(double t, Points points) {
+    if (history.isNotEmpty && t <= history.last.t) return history.last;
+    final p = Points.from(points)
+      ..removeWhere(
+        (i, v) =>
+            !v.confidence.isFinite ||
+            v.confidence < .5 ||
+            !v.x.isFinite ||
+            !v.y.isFinite,
+      );
+    final samples = [for (final lane in _lanes) lane.add(t, p)];
+    final priority = _lanes[1].quality > _lanes[0].quality ? 1 : 0;
+    for (final i in [priority, 1 - priority]) {
+      final r = _lanes[i].completed;
+      if (r != null && !_duplicate(r)) {
+        r._onChange = recount;
+        reps.add(r);
+      }
+    }
+    final other = 1 - displaySide;
+    if (samples[displaySide].value == null ||
+        (_lanes[other].activity > _lanes[displaySide].activity + .23) ||
+        (_lanes[other].activity == 0 &&
+            _lanes[displaySide].activity == 0 &&
+            _lanes[other].quality > _lanes[displaySide].quality + .08))
+      displaySide = other;
+    final f = samples[displaySide]
+      ..count = reps.where((r) => r.accepted).length;
+    history.add(f);
+    return f;
+  }
+}
+
+class _Lane {
+  final Data ex;
+  final int s;
+  final bool adaptive;
+  final double? armCm;
+  _Lane(this.ex, this.s, this.adaptive, this.armCm);
+  late final keys = indices(ex['ids'], s);
+  late final double origin = (ex['start'] as num).toDouble();
+  late final double span = (ex['turn'] as num) - origin;
+  final history = <Sample>[];
+  final clean = <Rep>[];
+  final returns = <double>[];
+  double activity = 0, quality = 0, tolerance = 0;
+  double? previous;
+  Rep? completed;
   bool ready = false, turned = false;
   double? smoothed, last, peakSince;
   double start = 0, tip = 0, edge = 0, extreme = 0, speed = 0, velocity = 0;
-  int first = 0;
+
   void reset() {
-    side = null;
+    previous = null;
+    history.clear();
+    activity = 0;
     ready = false;
     turned = false;
     smoothed = null;
@@ -124,25 +237,23 @@ class Tracker {
     velocity = 0;
   }
 
-  Sample add(double t, Points points) {
-    if (last != null && (t - last! > .40 || t <= last!)) reset();
-    final p = Points.from(points)
-      ..removeWhere(
-        (i, v) => v.confidence < .5 || !v.x.isFinite || !v.y.isFinite,
-      );
-    List<int> ids(int i) => indices(ex['ids'], i);
-    double quality(int s) =>
-        ids(s).map((k) => p[k]?.confidence ?? 0.0).reduce(math.min);
-    final s = side ?? (quality(1) > quality(0) ? 1 : 0);
-    final keys = ids(s);
+  Sample add(double t, Points p) {
+    completed = null;
+    if (last != null && t - last! > .40) reset();
+    quality = keys.map((k) => p[k]?.confidence ?? 0.0).reduce(math.min);
     final a = angle(p, keys);
     Sample push(double? val, String phase, [double? v]) {
-      final f = Sample(t, p, keys, val, phase, reps.length, v);
+      final f = Sample(t, p, keys, val, phase, 0, v);
       history.add(f);
       return f;
     }
 
-    if (a == null) return push(null, 'Cần thấy rõ khớp');
+    if (a == null) {
+      activity = 0;
+      peakSince = null;
+      previous = null;
+      return Sample(t, p, keys, null, 'Cần thấy rõ khớp', 0, null);
+    }
     final dt = last == null ? 0.0 : t - last!;
     final sign = ((ex['turn'] as num) - (ex['start'] as num)).sign.toDouble();
     final prev = smoothed ?? a;
@@ -164,24 +275,27 @@ class Tracker {
       }
     }
     last = t;
-    final clean = reps.where((r) => r.accepted && r.side == s).toList();
-    final shift = adaptive && clean.length >= 3
-        ? ((clean.last.range -
-                      ((ex['turn'] as num) - (ex['start'] as num)).abs()) *
-                  .10)
-              .clamp(0, 4)
-        : 0;
-    final rest = (v - (ex['start'] as num)) * sign <= -shift;
-    final peak = (v - (ex['turn'] as num)) * sign >= 0;
+    // Normalized direction: 0 = full return, 1 = turning threshold.
+    // Use measured angles for crossings. Filtering alone clips extrema at low FPS.
+    final progress = (a - origin) / span;
+    final prior = previous;
+    previous = progress;
+    final rest = progress <= tolerance;
+    final peak = progress >= 1;
+    activity = ready ? progress.clamp(0, 1).toDouble() : 0;
+    if (turned) activity = math.max(activity, .3);
     final phases = ex['phases'] as List;
-    if (!ready && !rest) return push(v, 'Về tư thế đầu', hand);
+    if (!ready && !rest) {
+      history.clear();
+      return push(v, 'Về tư thế đầu', hand);
+    }
     if (rest && !turned) {
-      side = s;
+      history.clear();
       ready = true;
       start = t;
       tip = t;
-      edge = extreme = v;
-      first = history.length;
+      edge = extreme = a;
+
       peakSince = null;
       return push(v, ex['id'] == 81 ? 'Giãn cơ' : 'Sẵn sàng', hand);
     }
@@ -189,24 +303,28 @@ class Tracker {
       reset();
       return push(v, 'Bắt đầu lại', hand);
     }
-    if ((v - extreme) * sign > .5) {
-      extreme = v;
+    if ((a - extreme) * sign > .5) {
+      extreme = a;
       tip = t;
     }
     if (peak) {
       peakSince ??= t;
-      if (t - peakSince! >= .045) turned = true;
+      // Sparse frames can sample the apex only once. Require a preceding
+      // approach, not an isolated rest-to-peak jump.
+      if (t - peakSince! >= .045 ||
+          (dt >= .095 && dt <= .22 && prior != null && prior > .28))
+        turned = true;
     } else if (!turned) {
+      if (peakSince != null && dt >= .095 && dt <= .22 && progress > .28)
+        turned = true;
       peakSince = null;
     }
     var phase = turned ? (peak ? 'Giữ đỉnh' : phases[1]) : phases[0];
     if (ex['id'] == 81 && turned && peak) phase = 'Siết cơ';
-    if (turned && rest) {
+    // A single jump from the bottom to rest cannot finish a cycle.
+    if (turned && rest && prior != null && prior < .78 && dt <= .25) {
       if (t - start >= .4495 && tip - start >= .1495 && t - tip >= .1195) {
-        final fs = history
-            .sublist(first)
-            .where((f) => f.value != null)
-            .toList();
+        final fs = history;
         final curve = List<double>.generate(
           24,
           (i) => fs[((fs.length - 1) * i / 23).round()].value!,
@@ -232,14 +350,26 @@ class Tracker {
         final hold = fs.where((f) => (f.value! - extreme).abs() <= 5).toList();
         final dwell = hold.length > 1 ? hold.last.t - hold.first.t : 0.0;
         if (ex['id'] == 81 && dwell < .25) notes.add('Ít dừng ở đáy');
-        reps.add(Rep(start, tip, t, rom, extreme, dwell, s, curve, notes));
+        final r = Rep(start, tip, t, rom, extreme, dwell, s, curve, notes);
+        completed = r;
+        clean.add(r);
+        // Use a rolling median of actual returns, not last rep depth.
+        // The tolerance may absorb small noise but never tighten the base rule.
+        returns.add((a - origin) * sign);
+        if (returns.length > 3) returns.removeAt(0);
+        if (adaptive && returns.length == 3) {
+          final margins = List.of(returns)..sort();
+          tolerance = (2.0 + margins[1]).clamp(0, 2) / span.abs();
+          tolerance = math.min(tolerance, .06);
+        }
       }
       ready = true;
       turned = false;
       peakSince = null;
+      history.clear();
       start = tip = t;
-      edge = extreme = v;
-      first = history.length;
+      edge = extreme = a;
+
       phase = ex['id'] == 81 ? 'Giãn cơ' : 'Sẵn sàng';
     }
     return push(v, phase, hand);

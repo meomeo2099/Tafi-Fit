@@ -1,7 +1,7 @@
 name: tafi_fit
 description: Tafi Fit offline pose analysis
 publish_to: none
-version: 4.1.0+6
+version: 4.1.1+7
 environment:
   sdk: '>=3.8.0 <4.0.0'
 dependencies:

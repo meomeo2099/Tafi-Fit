@@ -22,15 +22,15 @@ jobs:
           cache: true
       - run: python3 tool/setup.py
       - run: dart analyze lib
-      - run: flutter test test/native_test.dart
+      - run: flutter test test/native_test.dart test/rep_test.dart
       - run: flutter build apk --release --target-platform android-arm,android-arm64,android-x64
-      - run: mv build/app/outputs/flutter-apk/app-release.apk Tafi-Fit-4.1.0-Universal.apk
-      - run: python3 tool/check_apk.py Tafi-Fit-4.1.0-Universal.apk
+      - run: mv build/app/outputs/flutter-apk/app-release.apk Tafi-Fit-4.1.1-Universal.apk
+      - run: python3 tool/check_apk.py Tafi-Fit-4.1.1-Universal.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Tafi-Fit-4.1-Android-Universal
+          name: Tafi-Fit-4.1.1-Android-Universal
           compression-level: 0
-          path: Tafi-Fit-4.1.0-Universal.apk
+          path: Tafi-Fit-4.1.1-Universal.apk
           if-no-files-found: error
   ios:
     runs-on: macos-latest
@@ -44,9 +44,9 @@ jobs:
       - run: python3 tool/setup.py
       - run: flutter config --no-enable-swift-package-manager
       - run: flutter build ios --no-codesign --release
-      - run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app Tafi-Fit-4.1-iOS-unsigned.zip
+      - run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app Tafi-Fit-4.1.1-iOS-unsigned.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Tafi-Fit-4.1-iOS-unsigned
-          path: Tafi-Fit-4.1-iOS-unsigned.zip
+          name: Tafi-Fit-4.1.1-iOS-unsigned
+          path: Tafi-Fit-4.1.1-iOS-unsigned.zip
           if-no-files-found: error

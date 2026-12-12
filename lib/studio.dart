@@ -650,9 +650,38 @@ class _Studio extends State<Studio> with WidgetsBindingObserver {
       ),
     ],
   );
+  Future<void> addMissed() async {
+    if (track.history.isEmpty) return;
+    final v = player;
+    if (v != null) await v.pause();
+    if (!mounted) return;
+    final at = v == null ? track.history.last.t : (frame?.t ?? 0.0);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Thêm 1 rep bị bỏ sót?'),
+        content: Text(
+          'Ghi thêm tại ${at.toStringAsFixed(2)} s. Rep này chỉ cộng vào tổng số, không dùng để tính góc hoặc thời gian.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Thêm rep'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && ok == true) setState(() => track.addManual(at));
+  }
+
   Widget report() {
     final reps = track.reps;
     final valid = reps.where((r) => r.accepted).toList();
+    final measured = valid.where((r) => !r.manual).toList();
     final coverage = track.history.isEmpty
         ? 0
         : (track.history.where((f) => f.value != null).length *
@@ -660,7 +689,8 @@ class _Studio extends State<Studio> with WidgetsBindingObserver {
                   track.history.length)
               .round();
     final mean =
-        valid.fold(0.0, (a, b) => a + b.range) / math.max(1, valid.length);
+        measured.fold(0.0, (a, b) => a + b.range) /
+        math.max(1, measured.length);
     final duration = valid.fold(0.0, (a, b) => a + b.end - b.start);
     final speeds = track.history.map((f) => f.speed).whereType<double>();
     final grouped = <String, List<int>>{};
@@ -673,9 +703,26 @@ class _Studio extends State<Studio> with WidgetsBindingObserver {
         panel([
           heading('Tổng kết • ${valid.length}/$goal rep'),
           Text('$coverage% khung hình đủ khớp'),
+          if (track.unfinished)
+            const Text(
+              'Đã qua điểm đảo chiều nhưng chưa thấy rõ phần trở về. Kiểm tra rep cuối.',
+              style: TextStyle(color: Colors.orange),
+            ),
+          if (track.history.isNotEmpty)
+            OutlinedButton.icon(
+              onPressed: addMissed,
+              icon: const Icon(Icons.add),
+              label: Text(
+                player == null
+                    ? 'Thêm rep bị thiếu'
+                    : 'Thêm rep tại vị trí đang xem',
+              ),
+            ),
+          if (valid.length != measured.length)
+            Text('${valid.length - measured.length} rep thêm thủ công'),
           if (valid.isEmpty)
             Text('Chưa có chu kỳ đủ ngưỡng. ${e["tip"]}')
-          else ...[
+          else if (measured.isNotEmpty) ...[
             Text(
               'Biên độ TB ${mean.round()}° • Vận động ${duration.toStringAsFixed(1)} s',
             ),
@@ -696,15 +743,19 @@ class _Studio extends State<Studio> with WidgetsBindingObserver {
                         child: Column(
                           children: [
                             Text(
-                              '${r.range.round()}°',
+                              r.manual ? '+1' : '${r.range.round()}°',
                               style: const TextStyle(fontSize: 11),
                             ),
                             Container(
                               width: 24,
-                              height: math.max(3.0, r.range * .6),
+                              height: r.manual
+                                  ? 12
+                                  : math.max(3.0, r.range * .6),
                               decoration: BoxDecoration(
                                 color: !r.accepted
                                     ? Colors.grey
+                                    : r.manual
+                                    ? Colors.lightBlue
                                     : r.notes.isEmpty
                                     ? lime
                                     : Colors.orange,
@@ -754,6 +805,18 @@ class _Studio extends State<Studio> with WidgetsBindingObserver {
   }
 
   Widget repTile(int i, Rep r) {
+    if (r.manual)
+      return ListTile(
+        key: ObjectKey(r),
+        title: Text('Rep ${i + 1} • Thêm thủ công'),
+        subtitle: Text('${r.end.toStringAsFixed(2)} s'),
+        onTap: () => seek(r.end),
+        trailing: IconButton(
+          tooltip: 'Bỏ rep thêm tay',
+          onPressed: () => setState(() => track.removeManual(r)),
+          icon: const Icon(Icons.remove_circle_outline),
+        ),
+      );
     final key = 'ref_${e['name']}_${r.side}';
     final ref = prefs[key];
     final others = track.reps
@@ -769,10 +832,17 @@ class _Studio extends State<Studio> with WidgetsBindingObserver {
                   .reduce((a, b) => a + b) /
               others.length;
     return ExpansionTile(
+      key: ObjectKey(r),
       title: Text(
         'Rep ${i + 1} • ${r.range.round()}° • ${(r.end - r.start).toStringAsFixed(1)} s',
       ),
-      subtitle: Text([if (r.label != '') r.label, ...r.notes].join(' • ')),
+      subtitle: Text(
+        [
+          r.side == 0 ? 'Bên trái' : 'Bên phải',
+          if (r.label != '') r.label,
+          ...r.notes,
+        ].join(' • '),
+      ),
       children: [
         Text(
           '${e["phases"][0]} ${(r.turn - r.start).toStringAsFixed(2)} s • ${e["phases"][1]} ${(r.end - r.turn).toStringAsFixed(2)} s',

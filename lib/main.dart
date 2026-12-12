@@ -406,7 +406,9 @@ class _Home extends State<Home> {
             for (final rep in r['reps'])
               ListTile(
                 title: Text(
-                  "${rep['range']}° • ${((rep['end'] - rep['start']) as num).toStringAsFixed(1)} s",
+                  rep["manual"] == true
+                      ? "Rep thêm tay • ${rep['end'].toStringAsFixed(2)} s"
+                      : "${rep['range']}° • ${((rep['end'] - rep['start']) as num).toStringAsFixed(1)} s",
                 ),
                 subtitle: Text((rep['notes'] ?? []).join(' • ')),
                 trailing: rep['curve'] == null
