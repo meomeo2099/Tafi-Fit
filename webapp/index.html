@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#101614" />
+    <title>Tafi Fit</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong
+          ><svg width="32" height="28" viewBox="0 0 32 28">
+            <path fill="#c4fa63" d="M1 3h31l-4 7H17L7 27H0l10-17H1zm18 11h9l-4 7h-9z" /></svg
+          >Tafi Fit</strong
+        ><button id="records">Lịch sử</button>
+      </header>
+      <section id="home">
+        <div class="hero">
+          <div>
+            <small id="group"></small>
+            <h1 id="name"></h1>
+            <div id="metric"></div>
+            <div id="muscle"></div>
+          </div>
+          <div id="art" role="img"></div>
+        </div>
+        <div class="line">
+          <h2>Đặt điện thoại</h2>
+          <b id="view"></b>
+        </div>
+        <p id="tip"></p>
+        <div class="actions">
+          <button id="pick" class="primary">Chọn video</button><button id="live">Mở camera</button>
+        </div>
+        <input type="file" accept="video/*" id="file" hidden />
+        <p class="note">Video được phân tích trên máy. Góc đo và số rep đang thử nghiệm.</p>
+        <div class="line">
+          <h2>Thư viện bài tập</h2>
+          <span id="total"></span>
+        </div>
+        <input id="search" type="search" placeholder="Tìm bài tập hoặc nhóm cơ…" aria-label="Tìm bài tập" />
+        <div id="filters"></div>
+        <div id="list"></div>
+      </section>
+      <section id="studio" hidden>
+        <div class="line">
+          <button id="back">‹ Quay lại</button>
+          <h2 id="title"></h2>
+        </div>
+        <div id="screen">
+          <video playsinline muted id="video"></video><canvas id="pose"></canvas>
+          <div id="countdown"></div>
+        </div>
+        <progress max="1" value="0" id="progress"></progress>
+        <div class="stats">
+          <div><small>REP</small><strong id="count">0</strong></div>
+          <div><small id="joint"></small><strong id="angle">—</strong></div>
+          <div><small>THỜI GIAN</small><strong id="time">0 s</strong></div>
+        </div>
+        <div id="status" role="status"></div>
+        <div id="camera" hidden>
+          <label><input type="checkbox" id="voice" checked /> Nhắc bằng giọng nói</label>
+          <div class="actions">
+            <button id="flip">Đổi camera</button><button class="primary" id="record">Tự quay sau 5s</button>
+          </div>
+        </div>
+        <div id="review" hidden>
+          <input id="seek" type="range" min="0" max="1" step=".01" value="0" aria-label="Tua video" />
+          <div class="actions">
+            <button id="play">Phát</button><button id="speed">1×</button
+            ><button id="export">Xuất video</button>
+          </div>
+          <div class="line">
+            <h2>Từng lần tập</h2>
+            <button id="save">Lưu kết quả</button>
+          </div>
+          <p id="summary"></p>
+          <div id="reps"></div>
+          <p class="note">
+            Chạm từng rep để xem chậm. Góc 2D phụ thuộc vị trí camera. Video xuất chỉ có hình và lớp phân
+            tích.
+          </p>
+        </div>
+      </section>
+      <section id="history" hidden>
+        <div class="line">
+          <h1>Lịch sử</h1>
+          <button id="clear">Xóa tất cả</button>
+        </div>
+        <p class="note">Chỉ lưu số đo trên thiết bị này.</p>
+        <div id="entries"></div>
+      </section>
+      <div id="toast" hidden role="alert"></div>
+    </main>
+    <script type="module" src="app.mjs"></script>
+  </body>
+</html>

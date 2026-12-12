@@ -1,29 +1,49 @@
-# Tafi Fit
+# Tafi Fit · 0.5.0 thử nghiệm
 
-Ứng dụng điện thoại phân tích động tác tập gym từ video. Dự án đang ở bước khởi tạo, chưa có bản cài đặt.
+Ứng dụng phân tích video tập gym trên điện thoại. Flutter mở giao diện web cục bộ, MediaPipe Pose Landmarker Lite chạy ngay trên thiết bị. 30 bài có hình minh họa, nhóm cơ mục tiêu, gợi ý đặt máy và bộ đếm dựa trên góc khớp. [Lộ trình và tiêu chí thử nghiệm](ROADMAP.md)
 
-[Xem lộ trình phát triển, hướng dẫn quay và tiêu chí kiểm thử](ROADMAP.md)
+## Dùng thử
 
-## Mục tiêu bản thử nghiệm 0.1
+1. Chọn đúng bài và biến thể trước khi quay. Đặt điện thoại cố định theo hướng dẫn, đủ sáng, chỉ một người trong khung. Hình tô xanh minh họa nhóm cơ mục tiêu, không đo hoạt động cơ thực.
+2. Chọn video dài từ 1 giây đến 5 phút hoặc mở camera. Nếu quay trực tiếp, bấm **Tự quay sau 5s**. Khi đủ điều kiện, bộ đếm bắt đầu. Mất dấu trước khi quay sẽ đặt lại đếm ngược. Có thể đổi camera, hủy hoặc tắt nhắc giọng nói.
+3. Bấm **Dừng và xem** để phân tích lại. Chạm một rep để xem chậm. Góc, biên độ, thời gian và chênh lệch hai bên là ước tính theo mặt phẳng hình ảnh. Hãy thử quay ngang toàn thân cho Squat.
+4. **Lưu kết quả** chỉ lưu số đo. Xóa từng buổi hoặc tất cả trong Lịch sử. **Xuất video** tạo bản có khung xương, không âm thanh, ở tốc độ phát thường. Giữ ứng dụng mở đến khi hiện bảng chia sẻ. Định dạng WebM hoặc MP4 tùy thiết bị.
 
-Người tập chọn một video squat quay ngang, thấy khung xương vẽ trên video và xem lại từng lần tập.
+## Phạm vi kiểm thử
 
-- [ ] Chọn video có sẵn và hiển thị đúng chiều quay.
-- [ ] Dùng MediaPipe Pose Landmarker trên thiết bị để xác định vị trí hông, gối và cổ chân.
-- [ ] Vẽ khung xương và hiển thị góc gối ước tính theo từng khung hình.
-- [ ] Đếm một rep khi người tập hoàn thành chu kỳ đứng, hạ người và đứng lên.
-- [ ] Cho phép tua đến từng rep để xem lại biên độ và thời gian thực hiện.
+- Bản Android thử nghiệm cho ARM64, Android 7.0 trở lên, cần WebView hiện đại hỗ trợ WebGL, WebAssembly và MediaRecorder. Kiểm tra quyền camera nếu không mở được. Khi thiết bị không giải mã được video, thử MP4 H.264. Chưa xác minh trên điện thoại thật.
+- Ứng dụng lấy khoảng 10 mẫu mỗi giây khi phân tích video, lọc góc và xác nhận chu kỳ qua hai ngưỡng. Đo một bên ổn định cho mỗi chu kỳ. Không tự nhận diện bài, không đo tải trọng, không chấm điểm an toàn. Khớp khuất, góc xiên, chuyển động nhanh và máy tập có thể làm kết quả sai. Chưa có bộ đối chứng 20 clip mỗi bài. Chưa đạt chuẩn phát hành 1.0.
+- 32 kiểm thử tự động dùng góc và tọa độ giả lập. Đã thử luồng nhập, camera mô phỏng và xuất video bằng Chromium. Số rep trên video tập thực tế cần tiếp tục kiểm chứng.
+- iOS dùng chung mã nguồn và cần thử trên máy thật. Chưa có IPA ký phân phối.
+- Video và mô hình không gửi lên máy chủ từ bộ phân tích. Flutter chỉ phục vụ tài nguyên ứng dụng trên địa chỉ loopback của máy. Giọng nói phụ thuộc bộ tổng hợp giọng của thiết bị. Tệp xuất có thể nằm trong bộ nhớ đệm khi chia sẻ.
 
-Khi các khớp bị che hoặc ra khỏi khung hình, ứng dụng cần báo thiếu dữ liệu và tránh đếm thêm rep. Bản đầu tập trung vào các số đo quan sát được. Việc đánh giá kỹ thuật cần được kiểm chứng riêng.
+## Tạo bản Android
 
-## Kiểm thử
+Dùng Flutter 3.50.3, Java 21, Android SDK 36, Python 3 và Node 22 trở lên. Lần thiết lập cần Internet. Chạy từ gốc repo sạch.
 
-Đối chiếu kết quả với số rep đếm tay trên các video có tốc độ tập khác nhau. Kiểm tra thêm trường hợp đứng yên, dừng giữa rep, tua lại và mất dấu khớp. Dùng dữ liệu tọa độ giả lập cho kiểm thử tự động.
+```sh
+python3 tool/setup.py
+node --test test/*.test.mjs
+dart analyze lib
+flutter build apk --debug --target-platform android-arm64
+```
 
-## Hướng phát triển
+Lấy APK ở `build/app/outputs/flutter-apk/app-debug.apk`. Các thư mục nền tảng do Flutter sinh từ mẫu. Script thêm quyền, biểu tượng Android, cấu hình mạng nội bộ và bản sao cục bộ của plugin WebView để tương thích AGP 9. Không sửa bộ nhớ đệm pub dùng chung. Dùng cùng khóa ký nếu muốn cài đè lên một bản trước. GitHub Actions lưu APK thử nghiệm dưới dạng artifact khi workflow Android thành công.
 
-Dự kiến dùng Flutter cho Android và iOS. Sau khi kiểm thử squat, mở rộng lần lượt sang bicep curl, push-up, deadlift và lateral raise.
+Trên macOS có Xcode, chạy lệnh thiết lập ở trên và `flutter build ios --release --no-codesign` để kiểm tra biên dịch. Cần cấu hình signing trong Xcode để cài lên iPhone. Workflow iOS chỉ chạy khi kích hoạt thủ công.
 
-## Quyền riêng tư
+## Thử trên trình duyệt máy phát triển
 
-Ưu tiên xử lý video ngay trên điện thoại. Không đưa video tập cá nhân, dữ liệu cơ thể thật, khóa ký ứng dụng hoặc thông tin đăng nhập lên GitHub.
+```sh
+python3 tool/setup.py --web-only
+python3 -m http.server 8000 --bind 127.0.0.1 --directory webapp
+```
+
+Mở http://127.0.0.1:8000 từ chính máy đó. Nếu triển khai web trên máy khác, camera cần ngữ cảnh an toàn như HTTPS. Không mở trực tiếp index.html bằng file://.
+
+## Mã nguồn và tài nguyên
+
+- [Bộ đo góc, cấu hình và đếm rep](webapp/engine.mjs) · [Camera và video](webapp/app.mjs) · [Tích hợp Flutter](lib/main.dart)
+- [Google MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) và [Tasks Vision](https://www.npmjs.com/package/@mediapipe/tasks-vision). Script thiết lập xác minh SHA-256 của gói và model trước khi đóng gói.
+- [Tài liệu góc khớp của Google](https://developers.google.com/ml-kit/vision/pose-detection/classifying-poses). Ngưỡng riêng của dự án là giả thuyết thử nghiệm. Hình minh họa được tạo cho ứng dụng, cần rà soát thêm về giải phẫu.
+- Không đưa video cá nhân, dữ liệu cơ thể, mật khẩu hoặc khóa ký vào repo. Không nhập bộ dữ liệu Fitness-AQA hoặc video của người dùng khác vào ứng dụng.

@@ -29,3 +29,11 @@ Pods/
 DerivedData/
 .idea/
 .DS_Store
+/android/
+/ios/
+/webapp/vendor/
+*.iml
+.metadata
+/.flutter-plugins
+.local_plugins/
+pubspec_overrides.yaml
