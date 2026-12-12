@@ -67,6 +67,33 @@
             Đặt 0 để tắt. Khi đạt mục tiêu, máy báo và tiếp tục quay cho đến khi bạn bấm dừng.
           </p>
         </details>
+        <details class="help" id="tuning">
+          <summary id="presetTitle">Form Coach 4.0 · Tự động</summary>
+          <label
+            >Tốc độ<select id="preset">
+              <option value="auto">Tự động</option>
+              <option value="eco">Tiết kiệm</option>
+              <option value="balanced">Cân bằng</option>
+              <option value="sport">Hiệu năng cao</option>
+              <option value="deep">Chuyên sâu</option>
+            </select></label
+          >
+          <p id="rates" class="note"></p>
+          <label
+            >Mô hình<select id="model">
+              <option value="auto">Tự động</option>
+              <option value="pose">Lite</option>
+              <option value="full">Full</option>
+              <option value="heavy">Heavy</option>
+            </select></label
+          >
+          <label><input type="checkbox" id="adaptive" checked /> Hiệu chỉnh sau 3 rep rõ</label>
+          <p class="note">
+            FPS là mức yêu cầu. Heavy và phân tích 60 FPS có thể tốn thời gian và pin. Một số máy sẽ dùng tốc
+            độ thấp hơn. Video dài tối đa 5 phút.
+          </p>
+          <button id="forget" hidden>Xóa mẫu cá nhân của bài này</button>
+        </details>
         <div class="actions">
           <button id="pick" class="primary">Chọn video</button><button id="live">Mở camera</button>
         </div>
@@ -99,6 +126,7 @@
           <div><small id="joint"></small><strong id="angle">—</strong></div>
           <div><small>THỜI GIAN</small><strong id="time">0 s</strong></div>
         </div>
+        <div id="fps" class="note"></div>
         <div id="status" role="status"></div>
         <div id="camera" hidden>
           <div id="checks"></div>
@@ -122,6 +150,10 @@
             <button id="play">Phát</button><button id="speed">1×</button
             ><button id="export">Xuất video</button>
           </div>
+          <div class="actions" id="stepper">
+            <button id="prevFrame">‹ Khung trước</button><button id="nextFrame">Khung sau ›</button>
+          </div>
+          <div id="position" class="note"></div>
           <div id="settings">
             <label><input id="skeleton" type="checkbox" checked />Khung xương</label>
             <label id="audioLabel"><input id="sound" type="checkbox" />Giữ âm thanh gốc</label>
@@ -132,6 +164,10 @@
             <button id="save">Lưu kết quả</button>
           </div>
           <p id="summary"></p>
+          <p class="note">
+            Mở từng rep để xem góc và đánh dấu. Độ giống so sánh chuyển động, không khẳng định đúng kỹ thuật.
+            Xác nhận rep chưa rõ trước khi lưu. Rep được gắn nhãn sẽ lưu cả chuỗi góc trên máy.
+          </p>
           <div id="reps"></div>
           <div id="intervals"></div>
           <button id="cancelExport" hidden>Hủy xuất video</button>

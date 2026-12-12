@@ -1,3 +1,4 @@
+import { OneEuro, calibrate } from './motion.mjs'
 import { variants, originalGear, originalVi, equipment } from './catalog.mjs'
 // Angles in image pixels, not independently normalised x and y.
 export const joints = {
@@ -240,7 +241,9 @@ export function framing(p, ex, side, w, h) {
   return ''
 }
 export class Counter {
-  constructor(ex) {
+  constructor(ex, adaptive = true) {
+    this.adaptive = adaptive
+    this.partials = []
     this.ex = ex
     this.reps = []
     this.initialPartial = null
@@ -248,26 +251,32 @@ export class Counter {
     this.reset()
   }
   reset() {
+    this.edge = null
     this.phase = 0
+    this.filter = new OneEuro()
     this.avg = null
     this.last = null
     this.side = null
   }
   update(t, value, side = 0, diff = null) {
-    if (this.last != null && (t - this.last > 0.55 || t <= this.last)) {
+    if (this.last != null && (t - this.last > 0.38 || t <= this.last)) {
       this.initial = false
       if (!this.initialPartial?.end) this.initialPartial = null
       this.reset()
     }
     if (!Number.isFinite(value)) {
       this.nearSince = null
+      this.peakSince = null
+      if (this.phase) this.gap = true
       return
     }
     if (this.side != null && this.side !== side) this.reset()
     this.last = t
-    const { start, turn } = this.ex,
+    if (this.phase === 0) this.calibration = this.adaptive ? calibrate(this.ex, this.reps, side) : null
+    const start = this.calibration?.start ?? this.ex.start,
+      turn = this.ex.turn,
       sign = Math.sign(turn - start)
-    const a = (this.avg = this.avg == null ? value : 0.62 * value + 0.38 * this.avg)
+    const a = (this.avg = this.filter.push(t, value))
     const rest = (a - start) * sign <= 0,
       peak = (a - turn) * sign >= 0
     if (this.initial && t <= 1.5 && peak && this.phase === 0) {
@@ -287,9 +296,27 @@ export class Counter {
       this.initial = false
     }
     if (rest && this.phase < 2) {
+      if (
+        this.phase === 1 &&
+        t - this.begin > 0.44 &&
+        Math.abs(this.extreme - this.edge) > Math.max(10, Math.abs(turn - start) * 0.5)
+      ) {
+        this.partials.push({
+          start: this.begin,
+          end: t,
+          reason: 'Chưa tới ngưỡng đảo chiều · không tính rep',
+        })
+      }
+      this.gap = false
+      this.peakSince = null
       this.phase = 1
       this.begin = t
-      this.edge = a
+      this.edge =
+        this.phase === 1 && this.edge != null && t - this.tip <= 0.15
+          ? sign < 0
+            ? Math.max(a, this.edge)
+            : Math.min(a, this.edge)
+          : a
       this.extreme = a
       this.tip = t
       this.side = side
@@ -304,7 +331,7 @@ export class Counter {
       this.reset()
       return
     }
-    if ((a - this.extreme) * sign > 0) {
+    if ((a - this.extreme) * sign > 0.5) {
       this.extreme = a
       this.tip = t
     }
@@ -312,9 +339,12 @@ export class Counter {
     // A squat filmed at an oblique angle can miss the strict threshold.
     // Preserve the lower-confidence label and require sustained motion.
     if (peak) {
-      this.phase = 2
-      this.confirmed = true
-    }
+      this.peakSince ??= t
+      if (t - this.peakSince >= 0.045) {
+        this.phase = 2
+        this.confirmed = true
+      }
+    } else this.peakSince = null
     if (
       [0, 8].includes(this.ex.family) &&
       !this.confirmed &&
@@ -329,10 +359,16 @@ export class Counter {
     } else this.nearSince = null
     if (this.phase === 2 && rest) {
       const duration = t - this.begin
-      if (duration >= 0.45 && this.tip - this.begin >= 0.15 && t - this.tip >= 0.12) {
+      // Round media timestamps to milliseconds before testing exact phase boundaries.
+      if (Math.round(duration * 1000) >= 450 &&
+          Math.round((this.tip - this.begin) * 1000) >= 150 &&
+          Math.round((t - this.tip) * 1000) >= 120) {
         this.reps.push({
           start: this.begin,
           estimated: this.near && !this.confirmed,
+          edge: Math.round(this.edge),
+          gap: this.gap,
+          calibrated: !!this.calibration,
           turn: this.tip,
           end: t,
           side,

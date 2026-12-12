@@ -10,6 +10,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
 # Four full synthetic squat cycles through the actual media import + review path.
+hz=int(os.getenv("TEST_FPS","12"))
 MODEL="""
 export const FilesetResolver={forVisionTasks:()=>null}
 export const PoseLandmarker={createFromOptions:()=>({detectForVideo:(canvas)=>{
@@ -22,7 +23,7 @@ return {landmarks:[p]}
 def run():
     with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
         clip=Path(d)/'sample.webm'
-        subprocess.run(['ffmpeg','-loglevel','error','-f','lavfi','-i','color=gray:size=320x240:rate=12','-f','lavfi','-i','sine=frequency=440','-t','8','-c:v','libvpx','-g','4','-c:a','libopus',str(clip)],check=True)
+        subprocess.run(['ffmpeg','-loglevel','error','-f','lavfi','-i',f'color=gray:size=320x240:rate={hz}','-f','lavfi','-i','sine=frequency=440','-t','8','-c:v','libvpx','-g','4','-c:a','libopus',str(clip)],check=True)
         server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(ROOT/'webapp')))
         Thread(target=server.serve_forever,daemon=True).start()
         browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
@@ -46,12 +47,34 @@ def run():
         page.fill('#search','')
         page.click('#pattern')
         page.fill('#target','4')
+        page.click('#presetTitle')
+        page.select_option('#preset',value='deep')
+        page.select_option('#model',value='full')
+        page.on('dialog',lambda dlg:dlg.accept())
         for i in range(2):
             page.locator('#file').set_input_files(str(clip))
             page.wait_for_selector('#review:visible',timeout=30000)
             assert page.inner_text('#count')=='4',page.inner_text('#status')
             assert '4/4 rep' in page.inner_text('#insights')
             assert 'Độ đều' in page.inner_text('#insights')
+            assert abs(float(page.inner_text('#fps').split('Nguồn ')[1].split()[0])-hz) < 0.2
+            page.click('#nextFrame')
+            page.wait_for_function(f"document.querySelector('video').currentTime > {0.8/hz}")
+            page.click('#prevFrame')
+            page.wait_for_function("document.querySelector('video').currentTime < 0.005")
+            for rate in ['0.75×','0.5×','0.25×','1×']:
+                page.click('#speed')
+                assert page.inner_text('#speed')==rate
+            page.locator('.formDetail summary').first.click()
+            choice=page.locator('.formDetail select').first
+            choice.select_option(label='Đếm nhầm')
+            assert page.inner_text('#count')=='3'
+            choice.select_option(label='Đạt theo người tập')
+            assert page.inner_text('#count')=='4'
+            if not i:
+                page.locator('.formDetail button').first.click()
+            else:
+                assert 'mẫu cá nhân' in page.inner_text('#reps')
             page.locator('#reps button').first.click()
             page.wait_for_function("document.querySelector('video').currentTime > 0.5")
             page.click('#trace')
@@ -73,7 +96,6 @@ def run():
             page.wait_for_selector('#save:disabled')
             page.click('#back')
         page.reload()
-        page.on('dialog',lambda dlg:dlg.accept())
         page.set_default_timeout(6000)
         page.click('#stats')
         page.fill('#m-weight','71,5')
@@ -115,7 +137,7 @@ def run():
         assert '8 rep' in page.inner_text('#trends')
         assert page.locator('details summary:visible').count()==2
         page.locator('#entries summary').first.click()
-        page.locator('#entries button').first.click()
+        page.locator('#entries button').filter(has_text='Xóa buổi này').first.click()
         assert page.locator('#entries summary').count()==1
         page.click('#clear')
         page.wait_for_selector('#entries summary',state='detached')

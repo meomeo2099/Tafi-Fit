@@ -642,3 +642,38 @@ footer {
   gap: 8px;
   min-height: 48px;
 }
+#fps,
+#position {
+  line-height: 1.5;
+  margin: 7px 0;
+}
+#tuning {
+  margin-block: 10px;
+}
+#tuning select {
+  max-width: 60%;
+}
+#stepper button {
+  padding: 9px;
+  font-size: 13px;
+}
+.formDetail {
+  background: #18231f;
+  border-radius: 14px;
+  margin: -3px 0 14px;
+  padding: 11px;
+}
+.formDetail summary {
+  font-size: 14px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.formDetail select,
+.formDetail button {
+  margin: 5px 4px 0 0;
+  font-size: 13px;
+}
+.formDetail p {
+  margin: 12px 0;
+  font-size: 13px;
+}

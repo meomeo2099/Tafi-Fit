@@ -1,5 +1,7 @@
+import { rates, tune, angle3, compare, timeline, sampleTimes, step } from './motion.mjs'
+import { preferences, setMotion, reference, putReference } from './hub.mjs'
 import { initHub, records, saveRecords, resetLink, attach } from './hub.mjs'
-import { phases, profile, report, gaps, annotate } from './analysis.mjs'
+import { phases, profile, report, gaps, annotate, consistency } from './analysis.mjs'
 let chosenSide = null,
   goal = 0,
   result = null,
@@ -43,6 +45,47 @@ const row = (title, sub, tag, act) => {
   el.onclick = act
   return el
 }
+let timelinePts = [],
+  sampleHz = 30,
+  curves = [],
+  loaded = '',
+  cameraRate = '',
+  lastModelTime = null,
+  ready = false
+const modelNames = { pose: 'Lite', full: 'Full', heavy: 'Heavy' }
+function presetInfo() {
+  const [camera, live, scan] = rates[$('preset').value]
+  $('presetTitle').textContent = 'Form Coach 4.0 · ' + $('preset').selectedOptions[0].textContent
+  $('rates').textContent =
+    'Camera tới ' + camera + ' FPS · AI trực tiếp tới ' + live + ' FPS · Video tới ' + scan + ' mẫu/s'
+  if (ready) $('forget').hidden = !reference(ex.id)
+}
+document.addEventListener('profileReady', () => {
+  ready = true
+  const pref = preferences()
+  $('preset').value = pref.preset || 'auto'
+  $('adaptive').checked = pref.adaptive !== false
+  $('model').value = pref.model || 'auto'
+  presetInfo()
+})
+for (const k of ['model', 'adaptive', 'preset'])
+  $(k).onchange = async () => {
+    presetInfo()
+    try {
+      await setMotion({ model: $('model').value, preset: $('preset').value, adaptive: $('adaptive').checked })
+    } catch {
+      notify('Không lưu được cài đặt.')
+    }
+  }
+$('forget').onclick = async () => {
+  if (confirm('Xóa mẫu đối chiếu của ' + ex.name + '?'))
+    try {
+      await putReference(ex.id, null)
+      presetInfo()
+    } catch {
+      notify('Không thể xóa mẫu.')
+    }
+}
 let ex = exercises[0],
   filter = 'Tất cả'
 function picture(el, e) {
@@ -60,6 +103,7 @@ function exerciseRow(e) {
 function select(e) {
   resetLink()
   ex = e
+  presetInfo()
   $('group').textContent = e.group.toUpperCase() + '  /  ' + String(e.id + 1).padStart(2, '0')
   $('name').textContent = e.name
   $('name').classList.toggle('long', e.name.length > 16)
@@ -173,6 +217,29 @@ async function historyPage() {
     s.textContent =
       item.name + ' · ' + item.reps.length + ' rep · ' + new Date(item.ts).toLocaleString('vi-VN')
     d.append(s)
+    if (item.examples?.length) {
+      const restore = document.createElement('button')
+      const good = item.examples.filter((a) => a.label === 'Đạt theo người tập')
+      const movement = exercises.find((e) => e.name === item.name)
+      if (good.length && movement) {
+        restore.textContent = 'Dùng rep đã đánh dấu đạt gần nhất làm mẫu'
+        restore.onclick = async () => {
+          if (!confirm('Thay mẫu cá nhân của ' + item.name + '?')) return
+          try {
+            await putReference(movement.id, good.at(-1))
+            notify('Đã cập nhật mẫu.')
+          } catch {
+            notify('Không lưu được mẫu.')
+          }
+        }
+        d.append(restore)
+      }
+    }
+    if (item.reviewed?.length) {
+      const info = document.createElement('p')
+      info.textContent = item.reviewed.map((r) => seconds(r.start) + ' · ' + r.label).join(' / ')
+      d.append(info)
+    }
     if (item.coverage != null) {
       const info = document.createElement('p')
       info.textContent =
@@ -210,17 +277,27 @@ $('save').onclick = async () => {
   const record = {
     name: ex.name,
     ts: Date.now(),
-    reps: result.reps,
+    reps: result.reps.filter(accepted),
+    examples: result.reps.flatMap((r, i) =>
+      r.label && curves[i] ? [{ side: r.side, label: r.label, curve: curves[i], start: r.start }] : [],
+    ),
+    reviewed: result.reps
+      .filter((r) => !accepted(r))
+      .map((r) => ({ start: r.start, end: r.end, label: r.label || 'Chưa xác nhận' })),
     score: result.score,
     coverage: result.coverage,
     goal,
   }
   try {
+    $('reps').inert = true
     const linked = await attach(record)
     if (!linked) await persist([record, ...records()])
+    $('reps').inert = false
+    for (const c of $('reps').querySelectorAll('select')) c.disabled = true
     $('save').disabled = true
     notify(linked ? 'Đã ghi hiệp vào lịch và lịch sử' : 'Đã lưu phân tích trên máy')
   } catch {
+    $('reps').inert = false
     $('save').disabled = false
     notify('Không lưu được. Kiểm tra dung lượng thiết bị.')
   }
@@ -241,18 +318,37 @@ let modelPromise,
   stopAt = Infinity,
   raf,
   writing = false
-async function detector() {
+async function detector(force) {
+  const requested = $('model').value
+  const model =
+    force ||
+    (requested === 'auto'
+      ? $('preset').value === 'eco' || (navigator.hardwareConcurrency || 4) < 6
+        ? 'pose'
+        : 'full'
+      : requested)
+  if (loaded !== model && modelPromise) {
+    const old = await modelPromise.catch(() => null)
+    old?.close?.()
+    modelPromise = null
+  }
+  loaded = model
+  lastModelTime = null
   if (!modelPromise)
     modelPromise = (async () => {
       const { FilesetResolver, PoseLandmarker } = await import('./vendor/vision_bundle.mjs')
       const files = await FilesetResolver.forVisionTasks(new URL('vendor/wasm', location.href).href)
       return PoseLandmarker.createFromOptions(files, {
-        baseOptions: { modelAssetPath: new URL('vendor/pose.task', location.href).href },
+        baseOptions: { modelAssetPath: new URL('vendor/' + model + '.task', location.href).href },
         runningMode: 'VIDEO',
         numPoses: 2,
       })
     })().catch((err) => {
       modelPromise = null
+      if (model !== 'pose') {
+        notify('Không tải được mô hình đã chọn. Đang dùng Lite.')
+        return detector('pose')
+      }
       throw err
     })
   return modelPromise
@@ -275,10 +371,10 @@ function infer(model, t, live) {
     sum += lum[i + 1]
     n++
   }
-  const result = model.detectForVideo(
-    sample,
-    (stamp = Math.max(stamp + (live ? 1 : 100), Math.round(performance.now()))),
-  )
+  const clock = live ? performance.now() : t * 1000
+  stamp += lastModelTime == null ? 1000 : Math.max(1, Math.round(clock - lastModelTime))
+  lastModelTime = clock
+  const result = model.detectForVideo(sample, stamp)
   const pts =
     result.landmarks.length === 1 ? result.landmarks[0].map((p) => [p.x, p.y, p.visibility ?? 1]) : []
   const m = measure(pts, ex, w, h, chosenSide ?? counter.side)
@@ -290,10 +386,12 @@ function infer(model, t, live) {
         : !pts.length
           ? 'Chưa thấy người tập'
           : framing(pts, ex, m.side, w, h) || (m.value == null ? 'Không đo được góc khớp' : '')
-  const f = { t, pts, ...m, issue }
+  const f = { t, pts, ...m, issue, world: issue ? null : angle3(result.worldLandmarks?.[0], m.ids) }
   if (!live || mode === 'record') counter.update(t, issue ? null : m.value, m.side, m.diff)
+  if (!issue && counter.avg != null) f.value = counter.avg
   f.info = profile(ex, f, w, h)
-  f.count = counter.reps.length
+  f.count = counter.reps.filter((r) => !r.estimated).length
+  f.detected = counter.reps.length
   f.phase =
     counter.phase === 2 ? phases[ex.id][1] : counter.phase === 1 && counter.begin < t ? phases[ex.id][0] : ''
   return f
@@ -372,6 +470,9 @@ function closeStream() {
 function reset() {
   if (stream) speak('', true)
   epoch++
+  $('fps').textContent = ''
+  timelinePts = []
+  curves = []
   cancelAnimationFrame(raf)
   mode = ''
   armed = false
@@ -394,7 +495,7 @@ function reset() {
   $('skeleton').checked = true
   $('sound').checked = false
   $('audioLabel').hidden = true
-  counter = new Counter(ex)
+  counter = new Counter(ex, $('adaptive').checked)
   $('review').hidden = $('camera').hidden = true
   $('reps').replaceChildren()
   $('intervals').replaceChildren()
@@ -440,9 +541,10 @@ $('file').onchange = () => {
   if (file) analyze(file)
   $('file').value = ''
 }
-async function analyze(blob, duration = 0) {
+async function analyze(blob, duration = 0, retryFull = false) {
   const id = init()
   allowAudio = !duration
+  if (!duration) cameraRate = ''
   mode = 'scan'
   try {
     v.src = url = URL.createObjectURL(blob)
@@ -456,16 +558,43 @@ async function analyze(blob, duration = 0) {
     if (!Number.isFinite(length)) throw Error('Không đọc được thời lượng video.')
     if (length < 1 || length > 300) throw Error('Chọn video từ 1 giây đến 5 phút.')
     resize()
-    const model = await detector()
-    for (let i = 0; i < length * 10; i++) {
+    const model = await detector(retryFull ? 'full' : undefined)
+    if (id !== epoch) return
+    const pts = await timeline(blob, length, () => id === epoch)
+    if (id !== epoch) return
+    timelinePts = pts
+    const hz = rates[$('preset').value][2],
+      times = sampleTimes(pts, length, hz)
+    sampleHz = times.length / length
+    const began = performance.now()
+    for (let i = 0; i < times.length; i++) {
       if (id !== epoch) return
-      await seek(Math.min(length * 0.999, (i + 0.5) / 10))
+      const t = times[i]
+      await seek(Math.min(length - 0.0001, t + 0.0002))
       if (id !== epoch) return
-      const f = infer(model, i / 10, false)
+      const f = infer(model, t, false)
       frames.push(f)
-      display(f, i / 10)
-      $('progress').value = i / 10 / length
-      status('Phân tích ' + Math.floor((i * 10) / length) + '% · ' + (f.issue || 'Đã thấy khớp'))
+      if (i % 3 === 0 || i === times.length - 1) {
+        display(f, t)
+        $('progress').value = (i + 1) / times.length
+        $('fps').textContent =
+          (retryFull ? 'Heavy thiếu dữ liệu · thử lại với ' : '') + modelNames[loaded] +
+          ' · ' +
+          (cameraRate ? cameraRate + ' · ' : '') +
+          (pts.length ? 'Nguồn ' + (pts.length / length).toFixed(1) + ' FPS' : 'Không rõ FPS nguồn') +
+          ' · ' +
+          sampleHz.toFixed(1) +
+          ' mẫu/s · AI ' +
+          (((i + 1) * 1000) / Math.max(1, performance.now() - began)).toFixed(1) +
+          ' khung/s'
+        status(
+          'Phân tích ' + Math.floor((100 * (i + 1)) / times.length) + '% · ' + (f.issue || 'Đã thấy khớp'),
+        )
+      }
+    }
+    if (!retryFull && loaded === 'heavy' && !counter.reps.length &&
+        frames.filter(f => !f.issue).length < frames.length * 0.8) {
+      return analyze(blob, duration, true)
     }
     await seek(0)
     if (id !== epoch) return
@@ -483,6 +612,7 @@ function detail(r, i) {
     ' → ' +
     seconds(r.end) +
     ' · ' +
+    (r.label ? r.label + ' · ' : '') +
     r.extreme +
     '° · Biên độ ' +
     r.range +
@@ -496,6 +626,7 @@ function review(length) {
   $('seek').max = length
   result = report(ex, counter.reps, frames)
   const reps = result.reps
+  curves = compare(ex, reps, frames, reference(ex.id))
   for (const r of reps)
     for (const f of frames)
       if (f.t >= r.start && f.t <= r.end) {
@@ -552,8 +683,64 @@ function review(length) {
     ),
   )
   for (const [i, btn] of [...$('reps').children].entries()) {
-    if (reps[i].notes.length) btn.classList.add('flag')
+    const r = reps[i]
+    if (r.notes.length) btn.classList.add('flag')
+    const box = document.createElement('details'),
+      title = document.createElement('summary'),
+      stats = document.createElement('p')
+    box.className = 'formDetail'
+    const subtitle = () => {
+      title.textContent =
+        (r.label || (r.uncertain ? 'Chờ xác nhận' : r.notes.length ? 'Xem lại' : 'Đã đếm')) +
+        ' · ' +
+        (r.match == null ? 'Góc khớp' : 'Giống ' + r.source + ' ' + r.match + '%')
+    }
+    subtitle()
+    stats.textContent =
+      'Rõ ' +
+      r.coverage +
+      '%' +
+      (r.calibrated ? ' · Đã hiệu chỉnh' : '') +
+      ' · ' +
+      (Object.entries(r.jointStats || {})
+        .map(([k, v]) => k + ' ' + v.join('–') + '°')
+        .join(' · ') || 'Thiếu dữ liệu')
+    box.append(title, stats)
+    const choices = document.createElement('select')
+    choices.setAttribute('aria-label', 'Xác nhận rep ' + (i + 1))
+    choices.add(new Option(r.uncertain ? 'Chưa xác nhận' : 'Tự động', ''))
+    for (const tag of ['Đạt theo người tập', 'Cần sửa', 'Chưa đủ rep', 'Đếm nhầm'])
+      choices.add(new Option(tag, tag))
+    choices.onchange = () => {
+      r.label = choices.value
+      subtitle()
+      refreshCount()
+      redraw()
+    }
+    box.append(choices)
+    if (curves[i]) {
+      const use = document.createElement('button')
+      use.textContent = 'Dùng làm mẫu'
+      use.onclick = async () => {
+        if (!accepted(r) || r.label === 'Cần sửa') return notify('Hãy chọn rep đủ chu kỳ.')
+        if (
+          !confirm(
+            'Dùng rep này làm mẫu cá nhân cho ' + ex.name + '? Hãy quay cùng bên, cùng góc để so sánh.',
+          )
+        )
+          return
+        try {
+          await putReference(ex.id, { curve: curves[i], side: r.side })
+          notify('Đã lưu mẫu cho lần phân tích tiếp theo.')
+        } catch {
+          notify('Không lưu được mẫu.')
+        }
+      }
+      box.append(use)
+    }
+    btn.after(box)
   }
+  refreshCount()
   speed(1)
   redraw()
 }
@@ -561,7 +748,39 @@ function speed(n) {
   v.playbackRate = n
   $('speed').textContent = n + '×'
 }
-$('speed').onclick = () => speed(v.playbackRate === 1 ? 0.5 : v.playbackRate === 0.5 ? 0.25 : 1)
+function accepted(r) {
+  return r.label ? ['Đạt theo người tập', 'Cần sửa'].includes(r.label) : !r.uncertain
+}
+function refreshCount() {
+  const confirmed = result.reps.filter(accepted)
+  const n = confirmed.length
+  result.score = consistency(confirmed)
+  let index = 0
+  for (const f of frames) {
+    while (index < n && confirmed[index].end <= f.t) index++
+    f.count = index
+  }
+  $('save').disabled = !n
+  $('summary').textContent =
+    n +
+    ' rep được tính · ' +
+    (result.reps.length - n) +
+    ' chưa tính · ' +
+    counter.partials.length +
+    ' đoạn thiếu biên độ'
+  present(+$('seek').max)
+}
+$('speed').onclick = () => speed({ 1: 0.75, 0.75: 0.5, 0.5: 0.25, 0.25: 1 }[v.playbackRate] || 1)
+for (const [id, dir] of [
+  ['prevFrame', -1],
+  ['nextFrame', 1],
+])
+  $(id).onclick = () => {
+    if (mode !== 'review') return
+    v.pause()
+    stopAt = Infinity
+    v.currentTime = step(timelinePts, v.currentTime, dir, +$('seek').max, sampleHz)
+  }
 $('play').onclick = () => {
   stopAt = Infinity
   if (v.paused) v.play()
@@ -574,9 +793,18 @@ $('seek').oninput = () => {
 function redraw() {
   if (mode !== 'review') return
   const f = nearest(v.currentTime)
+  if (!f) return
   display(f, v.currentTime)
   $('seek').value = v.currentTime
-  $('count').textContent = counter.reps.length
+  $('count').textContent = result.reps.filter(accepted).length
+  $('position').textContent =
+    (timelinePts.length ? 'Khung nguồn' : 'Bước ước tính') +
+    ' · ' +
+    v.currentTime.toFixed(3) +
+    ' s · Mẫu AI ' +
+    f.t.toFixed(3) +
+    ' s' +
+    (f.world == null ? '' : ' · 3D ≈ ' + Math.round(f.world) + '°')
   if (v.currentTime >= stopAt) {
     v.pause()
     stopAt = Infinity
@@ -588,7 +816,7 @@ function redraw() {
       'Đã phân tích ' +
         seconds(+$('seek').max) +
         ' · ' +
-        counter.reps.length +
+        result.reps.filter(accepted).length +
         ' rep · ' +
         $('status').dataset.coverage +
         '% khung hình đủ dữ liệu',
@@ -629,7 +857,10 @@ function recorder(input) {
   const mimeType = ['video/webm;codecs=vp8', 'video/mp4', 'video/webm'].find((s) =>
     MediaRecorder.isTypeSupported(s),
   )
-  return new MediaRecorder(input, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: 2300000 })
+  return new MediaRecorder(input, {
+    ...(mimeType ? { mimeType } : {}),
+    videoBitsPerSecond: input.getVideoTracks()[0]?.getSettings?.().height >= 1080 ? 8000000 : 3500000,
+  })
 }
 async function camera() {
   const id = init()
@@ -637,12 +868,15 @@ async function camera() {
     mode = 'preview'
     if (!navigator.mediaDevices?.getUserMedia)
       throw Error('Chưa thể mở camera. Dùng Chọn video hoặc kiểm tra quyền camera.')
+    const preset = $('preset').value,
+      [requested, cap] = rates[preset]
+    let limit = cap
     const input = await navigator.mediaDevices.getUserMedia({
       video: {
         facingMode: { ideal: front ? 'user' : 'environment' },
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-        frameRate: { ideal: 24 },
+        width: { ideal: requested === 60 ? 1920 : 1280 },
+        height: { ideal: requested === 60 ? 1080 : 720 },
+        frameRate: { ideal: requested, max: requested },
       },
       audio: false,
     })
@@ -650,6 +884,14 @@ async function camera() {
       input.getTracks().forEach((t) => t.stop())
       return
     }
+    const settings = input.getVideoTracks()[0].getSettings()
+    cameraRate =
+      'Camera ' +
+      (settings.width || '?') +
+      '×' +
+      (settings.height || '?') +
+      ' · ' +
+      (settings.frameRate ? Math.round(settings.frameRate) + ' FPS' : 'FPS chưa rõ')
     stream = input
     v.srcObject = input
     await v.play()
@@ -660,16 +902,45 @@ async function camera() {
     $('camera').hidden = false
     $('flip').disabled = false
     $('record').textContent = 'Tự quay sau 5s'
+    let processed = 0,
+      windowStart = performance.now(),
+      cost = 0,
+      prevMedia = -1
     let last = -100,
       began = 0,
       stable = 0
-    function tick(now) {
+    const scheduleFrame = () => {
+      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(tick)
+      else raf = requestAnimationFrame(tick)
+    }
+    function tick(now, meta) {
       if (id !== epoch || !['preview', 'record'].includes(mode)) return
       try {
-        if (now - last > 85 && v.readyState >= 2) {
+        if (
+          now - last >= 1000 / limit - 2 &&
+          v.readyState >= 2 &&
+          (meta?.mediaTime ?? v.currentTime) !== prevMedia
+        ) {
+          prevMedia = meta?.mediaTime ?? v.currentTime
+          const started = performance.now()
           last = now
           const t = mode === 'record' ? (now - began) / 1000 : 0
           const f = infer(model, t, true)
+          processed++
+          cost += performance.now() - started
+          if (now - windowStart >= 900) {
+            if (preset === 'auto') limit = tune(limit, cost / processed)
+            $('fps').textContent =
+              cameraRate +
+              ' · ' +
+              modelNames[loaded] +
+              ' · AI ' +
+              ((processed * 1000) / (now - windowStart)).toFixed(1) +
+              ' FPS'
+            processed = 0
+            windowStart = now
+            cost = 0
+          }
           display(f, t)
           $('checks').textContent =
             ex.view +
@@ -679,13 +950,14 @@ async function camera() {
           if (mode === 'record') {
             status('● Đang quay · ' + (f.issue || 'Đã thấy khớp'))
             if (f.issue) speak(f.issue)
-            else if (f.count > (frames.at(-1)?.count ?? 0)) {
+            else if (f.detected > (frames.at(-1)?.detected ?? 0)) {
               const lastRep = annotate(ex, counter.reps.at(-1), [...frames, f])
               const line =
                 goal && goal === f.count
                   ? 'Đã đạt mục tiêu ' + goal + ' lần'
                   : String(f.count) + (lastRep.uncertain ? '. Kiểm tra lại góc quay' : '')
-              speak(line, true)
+              if (lastRep.uncertain) speak('Lần này cần xác nhận', true)
+              else speak(lastRep.notes.length ? line + '. ' + lastRep.notes[0] : line, true)
             }
             frames.push(f)
             if (t >= 298) {
@@ -731,7 +1003,7 @@ async function camera() {
               began = performance.now()
               mode = 'record'
               armed = false
-              counter = new Counter(ex)
+              counter = new Counter(ex, $('adaptive').checked)
               frames = []
               $('countdown').textContent = ''
               $('flip').disabled = true
@@ -740,12 +1012,12 @@ async function camera() {
             }
           }
         }
-        raf = requestAnimationFrame(tick)
+        scheduleFrame()
       } catch (e) {
         fail(e, id)
       }
     }
-    raf = requestAnimationFrame(tick)
+    scheduleFrame()
   } catch (e) {
     fail(
       e.name === 'NotAllowedError' ? Error('Cần quyền camera để quay. Bạn vẫn có thể chọn video có sẵn.') : e,
@@ -819,7 +1091,18 @@ $('export').onclick = async () => {
   v.pause()
   const current = v.currentTime,
     rate = v.playbackRate,
-    buttons = ['back', 'play', 'speed', 'export', 'save', 'seek', 'skeleton', 'sound'].map($),
+    buttons = [
+      'prevFrame',
+      'nextFrame',
+      'back',
+      'play',
+      'speed',
+      'export',
+      'save',
+      'seek',
+      'skeleton',
+      'sound',
+    ].map($),
     prior = buttons.map((b) => b.disabled)
   for (const btn of buttons) btn.disabled = true
   $('reps').inert = $('intervals').inert = true
@@ -834,7 +1117,7 @@ $('export').onclick = async () => {
     const c = out.getContext('2d'),
       parts = []
     if (!out.captureStream) throw Error('Trình duyệt này chưa hỗ trợ xuất video')
-    input = out.captureStream(24)
+    input = out.captureStream(Math.min(60, Math.max(15, Math.round(sampleHz))))
     const withAudio = await routeAudio(input)
     r = recorder(input)
     r.ondataavailable = (e) => {
@@ -929,8 +1212,8 @@ function waitEventLong(recorder) {
 
 function present(length) {
   const { score, reps, coverage } = result
-  const uncertain = reps.filter((r) => r.uncertain).length
-  const count = reps.length
+  const uncertain = reps.filter((r) => r.uncertain && !r.label).length
+  const count = reps.filter(accepted).length
   const metrics = document.createElement('p')
   metrics.textContent =
     (goal ? count + '/' + goal + ' rep · ' : '') +
@@ -944,7 +1227,7 @@ function present(length) {
     'Độ đều so sánh thời gian và biên độ giữa các rep, không phải điểm kỹ thuật.'
   $('insights').replaceChildren(metrics, note)
   $('intervals').replaceChildren()
-  const parts = gaps(frames)
+  const parts = [...gaps(frames), ...counter.partials]
   if (counter.initialPartial?.end)
     parts.unshift({ ...counter.initialPartial, reason: 'Đoạn đầu thiếu tư thế bắt đầu · chưa tính rep' })
   if (counter.phase === 2 && counter.begin >= (reps.at(-1)?.end ?? 0))

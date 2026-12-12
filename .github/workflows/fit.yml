@@ -26,11 +26,13 @@ jobs:
           cache: true
       - run: python3 tool/setup.py
       - run: dart analyze lib
-      - run: flutter build apk --debug --target-platform android-arm64
+      - run: flutter build apk --debug --target-platform android-arm,android-arm64,android-x64
+      - run: mv build/app/outputs/flutter-apk/app-debug.apk Tafi-Fit-4.0.0-Universal.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Tafi-Fit-Android-arm64
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: Tafi-Fit-4-Android-Universal
+          compression-level: 0
+          path: Tafi-Fit-4.0.0-Universal.apk
           if-no-files-found: error
   ios:
     runs-on: macos-latest

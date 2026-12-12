@@ -1,8 +1,12 @@
 # Tafi Fit · Lộ trình phát triển
 
-Ngày lập 12/12/2026 · Đã có bản thử nghiệm 3.1.0, đang chờ đối chứng thực tế · [Về trang dự án](README.md)
+Ngày lập 12/12/2026 · Đã có bản thử nghiệm 4.0.0, đang chờ đối chứng thực tế · [Về trang dự án](README.md)
 
 **Mốc đầu tiên** là mở một video squat đã quay trên điện thoại, nhìn thấy khung xương bám theo người tập và chạm vào từng rep để xem lại. Người dùng chọn bài trước khi phân tích. Video được xử lý trên máy.
+
+## Phiên bản 4.0 Beta · Form Coach
+
+Đã có năm chế độ tốc độ, ba mô hình ngoại tuyến, so sánh DTW với mẫu cá nhân và ghi nhãn từng rep. Các bài kế thừa phân tích theo nhóm chuyển động. Việc đối chứng cần tách dữ liệu phát triển và kiểm thử theo người tập. Chưa công bố tỷ lệ chính xác hoặc điểm kỹ thuật chuyên gia. Đo tỷ lệ đếm thừa, bỏ sót, sai số thời gian đảo chiều và tỷ lệ từ chối riêng theo từng bài, góc quay và thiết bị. Ưu tiên Squat, Deadlift, Bench Press, Push-up, Pull-up, Bicep Curl, Shoulder Press, Lateral Raise, Lat Pulldown và Romanian Deadlift.
 
 ## Phiên bản 3.1 · HLV và theo dõi nhiều người
 

@@ -58,7 +58,26 @@ export function profile(ex, f, w, h) {
       ? (Math.atan2(Math.abs(shoulder[0] - hip[0]) * w, (hip[1] - shoulder[1]) * h) * 180) / Math.PI
       : null
   const depth = visible(hip) && visible(knee) ? (hip[1] - knee[1]) * h : null
-  return { torso, upperArm, elbow, tilt, depth }
+  const kneeAngle = deg(23, 25, 27),
+    hipAngle = deg(11, 23, 25),
+    ankle = deg(25, 27, 31)
+  const heel = p[29 + side],
+    toe = p[31 + side]
+  const heelRatio =
+    visible(heel) && visible(toe)
+      ? ((toe[1] - heel[1]) * h) / Math.max(12, Math.hypot((toe[0] - heel[0]) * w, (toe[1] - heel[1]) * h))
+      : null
+  return {
+    torso,
+    upperArm,
+    elbow,
+    tilt,
+    depth: depth == null ? null : (depth * 480) / h,
+    knee: kneeAngle,
+    hip: hipAngle,
+    ankle,
+    heelRatio,
+  }
 }
 // A cue describes a visible change in a 2D projection. It is not a diagnosis.
 export function annotate(ex, rep, frames) {
@@ -113,6 +132,26 @@ export function annotate(ex, rep, frames) {
   } else if ([21, 22, 23, 24, 27, 28].includes(ex.family) && enough(tilt) && swing(tilt) > 18) {
     cue('Thân dao động ' + swing(tilt) + '° trong rep.', 11)
   }
+  const jointStats = {}
+  for (const [k, name] of Object.entries({
+    hip: 'Hông',
+    knee: 'Gối',
+    ankle: 'Cổ chân',
+    elbow: 'Khuỷu',
+    upperArm: 'Vai',
+  })) {
+    const values = series(k)
+    if (enough(values))
+      jointStats[name] = [Math.round(quantile(values, 0.05)), Math.round(quantile(values, 0.95))]
+  }
+  const space = valid.map((f) => f.world).filter(Number.isFinite)
+  if (enough(space))
+    jointStats['3D ước tính'] = [Math.round(quantile(space, 0.05)), Math.round(quantile(space, 0.95))]
+  if ([0, 8].includes(ex.family) && !ex.front) {
+    const heels = series('heelRatio')
+    if (enough(heels) && quantile(heels, 0.85) - quantile(heels, 0.15) > 0.23)
+      cue('Độ cao gót so với mũi chân thay đổi. Xem lại bàn chân.', 29)
+  }
   const differences = valid.map((f) => f.diff).filter(Number.isFinite)
   const diff =
     !ex.unilateral && ex.front && enough(differences) ? Math.round(quantile(differences, 0.75)) : null
@@ -120,18 +159,20 @@ export function annotate(ex, rep, frames) {
     cue('Hai bên lệch khoảng ' + diff + '°. Kiểm tra vị trí máy và nhịp hai bên.', ex.key === 'arm' ? 11 : 13)
   if (Math.min(rep.turn - rep.start, rep.end - rep.turn) < 0.32)
     cue('Một pha dưới 0,32 giây. Xem chậm để kiểm tra.')
-  return { ...rep, diff, coverage, notes, focus, uncertain: !!rep.estimated }
+  return {
+    ...rep,
+    diff,
+    coverage,
+    notes,
+    focus,
+    jointStats,
+    uncertain: !!rep.estimated || (!!rep.gap && coverage < 95),
+  }
 }
 export function report(ex, reps, frames) {
   const all = reps.map((r) => annotate(ex, r, frames))
   const reliable = all.filter((r) => !r.uncertain)
-  const score =
-    reliable.length >= 3
-      ? Math.max(
-          0,
-          Math.round(100 * (1 - (spread(reliable.map((r) => r.range)) + spread(reliable.map(duration))) / 2)),
-        )
-      : null
+  const score = consistency(reliable)
   if (reliable.length >= 3) {
     const rom = median(reliable.map((r) => r.range)),
       time = median(reliable.map(duration))
@@ -163,4 +204,14 @@ export function gaps(frames) {
     out.push({ start: f.t, end: f.t, reason: f.issue })
   }
   return out.filter((x) => x.end - x.start >= 0.29)
+}
+
+export function consistency(all) {
+  const reliable = all.filter((r) => !r.uncertain)
+  return reliable.length >= 3
+    ? Math.max(
+        0,
+        Math.round(100 * (1 - (spread(reliable.map((r) => r.range)) + spread(reliable.map(duration))) / 2)),
+      )
+    : null
 }

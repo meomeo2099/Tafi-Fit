@@ -11,6 +11,12 @@ def assets():
     out=root/'webapp/vendor'
     (out/'wasm').mkdir(parents=True,exist_ok=True)
     (out/'pose.task').write_bytes(download('https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task','59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a'))
+    for mode,digest in [('full','5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1'),('heavy','64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b')]:
+        (out/(mode+'.task')).write_bytes(download(f'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_{mode}/float16/1/pose_landmarker_{mode}.task',digest))
+    data=download('https://registry.npmjs.org/mediabunny/-/mediabunny-1.28.0.tgz','41aece4bddfddc5b5beb6a0c0194cbb9ac051c93dab140fe63f9e5e52e397dfc')
+    with tarfile.open(fileobj=io.BytesIO(data)) as t:
+        (out/'packets.mjs').write_bytes(t.extractfile('package/dist/bundles/mediabunny.min.mjs').read())
+        (out/'mediabunny-LICENSE.txt').write_bytes(t.extractfile('package/LICENSE').read())
     data=download('https://registry.npmjs.org/@mediapipe/tasks-vision/-/tasks-vision-0.10.22-rc.20250304.tgz','22394f64b4ad92d1e97a586ea08002d73735a390b726af40beac9bb3b0cc6563')
     with tarfile.open(fileobj=io.BytesIO(data)) as t:
         for p in ['vision_bundle.mjs']+['wasm/vision_wasm_'+v+'internal.'+ext for v in ['', 'nosimd_'] for ext in ['js','wasm']]:
@@ -31,7 +37,7 @@ def mobile():
     <application
         android:networkSecurityConfig="@xml/network_security_config"
         android:allowBackup="false"
-        android:label="Tafi Fit"''')
+        android:label="Tafi Fit 4 Beta"''')
     patch(manifest,'<queries>','<queries>\n        <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>')
     patch(manifest,'@mipmap/ic_launcher','@drawable/tafi')
     (root/'android/app/src/main/res/drawable/tafi.xml').write_bytes((root/'tool/tafi.xml').read_bytes())
@@ -56,6 +62,7 @@ def mobile():
         </receiver>
     </application>""")
     gradle='android/app/build.gradle.kts'
+    patch(gradle,'defaultConfig {','defaultConfig {\n        applicationIdSuffix = ".beta4"')
     patch(gradle,'compileOptions {','compileOptions {\n        isCoreLibraryDesugaringEnabled = true')
     patch(gradle,'flutter {','dependencies { coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5") }\n\nflutter {')
     test=root/'test/widget_test.dart'

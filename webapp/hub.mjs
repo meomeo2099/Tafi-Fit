@@ -75,6 +75,7 @@ function paint() {
   )
   $('who').value = state.active
   $('owner').textContent = me().name
+  document.dispatchEvent(new Event('profileReady'))
   $('storage').textContent = native() ? 'SQLite trên điện thoại' : 'Dữ liệu trên trình duyệt này'
 }
 async function save(fn, alarm = false) {
@@ -411,7 +412,7 @@ function setup() {
     if (c.week && !confirm('Thay lịch từ hôm nay? Các buổi chưa tập đã tùy chỉnh sẽ được tạo lại.')) return
     await save((p) => {
       for (const k of Object.keys(p.workouts)) if (k >= iso() && !started(p.workouts[k])) delete p.workouts[k]
-      p.config = config
+      p.config = { ...config, motion: p.config.motion }
     }, true)
     day = iso()
     coach()
@@ -607,4 +608,17 @@ async function log(date, id, reps, kg, record) {
   }, true)
   if (date === iso() && !done(me().workouts[date])) rest = Date.now() + 1000 * me().config.rest
   clock()
+}
+
+export function preferences() {
+  return me().config.motion || {}
+}
+export function setMotion(values) {
+  return save((p) => (p.config.motion = { ...p.config.motion, ...values }))
+}
+export function reference(id) {
+  return preferences().refs?.[id]
+}
+export function putReference(id, value) {
+  return setMotion({ refs: { ...preferences().refs, [id]: value } })
 }
