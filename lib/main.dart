@@ -184,50 +184,64 @@ class _Fit extends State<Fit> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final path = base;
-    return Scaffold(
-      backgroundColor: const Color(0xff101614),
-      body: SafeArea(
-        child: path == null
-            ? Center(
-                child: failure == null
-                    ? const CircularProgressIndicator(color: Color(0xffc4fa63))
-                    : Text(
-                        failure!,
-                        style: const TextStyle(color: Colors.white),
-                      ),
-              )
-            : InAppWebView(
-                initialUrlRequest: URLRequest(url: WebUri('${path}index.html')),
-                initialSettings: InAppWebViewSettings(
-                  useShouldOverrideUrlLoading: true,
-                  mediaPlaybackRequiresUserGesture: false,
-                  allowsInlineMediaPlayback: true,
-                  allowFileAccess: false,
-                  supportZoom: false,
-                  transparentBackground: true,
-                  javaScriptCanOpenWindowsAutomatically: false,
+    return PopScope(
+      canPop: !Platform.isAndroid,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop || !Platform.isAndroid) return;
+        final handled = await controller?.evaluateJavascript(
+          source: "window.fitBack?.() ?? false",
+        );
+        if (handled != true && handled != 'true') await SystemNavigator.pop();
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xff101614),
+        body: SafeArea(
+          child: path == null
+              ? Center(
+                  child: failure == null
+                      ? const CircularProgressIndicator(
+                          color: Color(0xffc4fa63),
+                        )
+                      : Text(
+                          failure!,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                )
+              : InAppWebView(
+                  initialUrlRequest: URLRequest(
+                    url: WebUri('${path}index.html'),
+                  ),
+                  initialSettings: InAppWebViewSettings(
+                    useShouldOverrideUrlLoading: true,
+                    mediaPlaybackRequiresUserGesture: false,
+                    allowsInlineMediaPlayback: true,
+                    allowFileAccess: false,
+                    supportZoom: false,
+                    transparentBackground: true,
+                    javaScriptCanOpenWindowsAutomatically: false,
+                  ),
+                  onWebViewCreated: connect,
+                  shouldOverrideUrlLoading: (_, a) async =>
+                      a.request.url.toString().startsWith(path)
+                      ? NavigationActionPolicy.ALLOW
+                      : NavigationActionPolicy.CANCEL,
+                  onPermissionRequest: (_, r) async {
+                    final ok =
+                        r.origin.origin == Uri.parse(path).origin &&
+                        r.resources.every(
+                          (e) => e == PermissionResourceType.CAMERA,
+                        ) &&
+                        (Platform.isIOS ||
+                            await Permission.camera.request().isGranted);
+                    return PermissionResponse(
+                      resources: r.resources,
+                      action: ok
+                          ? PermissionResponseAction.GRANT
+                          : PermissionResponseAction.DENY,
+                    );
+                  },
                 ),
-                onWebViewCreated: connect,
-                shouldOverrideUrlLoading: (_, a) async =>
-                    a.request.url.toString().startsWith(path)
-                    ? NavigationActionPolicy.ALLOW
-                    : NavigationActionPolicy.CANCEL,
-                onPermissionRequest: (_, r) async {
-                  final ok =
-                      r.origin.origin == Uri.parse(path).origin &&
-                      r.resources.every(
-                        (e) => e == PermissionResourceType.CAMERA,
-                      ) &&
-                      (Platform.isIOS ||
-                          await Permission.camera.request().isGranted);
-                  return PermissionResponse(
-                    resources: r.resources,
-                    action: ok
-                        ? PermissionResponseAction.GRANT
-                        : PermissionResponseAction.DENY,
-                  );
-                },
-              ),
+        ),
       ),
     );
   }

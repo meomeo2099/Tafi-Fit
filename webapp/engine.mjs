@@ -200,8 +200,15 @@ export function framing(p, ex, side, w, h) {
   if (ex.front) ids.push(...ids.map((i) => (i % 2 ? i + 1 : i - 1)))
   if (ids.some((i) => !visible(p[i]))) return 'Lùi máy để thấy đủ các khớp'
   if ([11, 12, 23, 24].every((i) => visible(p[i]))) {
-    const width = Math.abs(p[11][0] - p[12][0]) * w
+    // Project shoulder separation onto the axis perpendicular to the torso.
+    // Horizontal separation alone rejects a side view of a horizontal push-up.
+    const dx = (p[11][0] - p[23][0]) * w,
+      dy = (p[11][1] - p[23][1]) * h
+    const width =
+      Math.abs((p[11][0] - p[12][0]) * w * dy - (p[11][1] - p[12][1]) * h * dx) /
+      Math.max(1, Math.hypot(dx, dy))
     const length = Math.hypot((p[11][1] - p[23][1]) * h, (p[11][0] - p[23][0]) * w)
+    if (ex.key === 'spread' || ex.key === 'ankle') return ''
     if (ex.front && width < length * 0.28) return 'Xoay về phía máy'
     if (!ex.front && width > length * 0.66) return 'Xoay ngang người'
   }
@@ -211,6 +218,8 @@ export class Counter {
   constructor(ex) {
     this.ex = ex
     this.reps = []
+    this.initialPartial = null
+    this.initial = true
     this.reset()
   }
   reset() {
@@ -220,8 +229,15 @@ export class Counter {
     this.side = null
   }
   update(t, value, side = 0, diff = null) {
-    if (this.last != null && (t - this.last > 0.55 || t <= this.last)) this.reset()
-    if (!Number.isFinite(value)) return
+    if (this.last != null && (t - this.last > 0.55 || t <= this.last)) {
+      this.initial = false
+      if (!this.initialPartial?.end) this.initialPartial = null
+      this.reset()
+    }
+    if (!Number.isFinite(value)) {
+      this.nearSince = null
+      return
+    }
     if (this.side != null && this.side !== side) this.reset()
     this.last = t
     const { start, turn } = this.ex,
@@ -229,6 +245,22 @@ export class Counter {
     const a = (this.avg = this.avg == null ? value : 0.62 * value + 0.38 * this.avg)
     const rest = (a - start) * sign <= 0,
       peak = (a - turn) * sign >= 0
+    if (this.initial && t <= 1.5 && peak && this.phase === 0) {
+      this.initialPartial = { start: 0, turn: t, extreme: Math.round(a) }
+      this.initial = false
+    }
+    if (rest && this.phase === 0) {
+      if (
+        this.initialPartial &&
+        !this.initialPartial.end &&
+        t <= 8 &&
+        this.last != null &&
+        t - this.initialPartial.turn >= 0.2
+      ) {
+        this.initialPartial.end = t
+      }
+      this.initial = false
+    }
     if (rest && this.phase < 2) {
       this.phase = 1
       this.begin = t
@@ -237,6 +269,9 @@ export class Counter {
       this.tip = t
       this.side = side
       this.maxDiff = 0
+      this.nearSince = null
+      this.confirmed = false
+      this.near = false
       return
     }
     if (!this.phase) return
@@ -249,12 +284,25 @@ export class Counter {
       this.tip = t
     }
     this.maxDiff = Math.max(this.maxDiff, diff ?? 0)
-    if (peak) this.phase = 2
+    // A squat filmed at an oblique angle can miss the strict threshold.
+    // Preserve the lower-confidence label and require sustained motion.
+    if (peak) {
+      this.phase = 2
+      this.confirmed = true
+    }
+    if ([0, 8].includes(this.ex.id) && !this.confirmed && a <= turn + 12 && Math.abs(a - this.edge) >= 30) {
+      this.nearSince ??= t
+      if (t - this.nearSince >= 0.18) {
+        this.phase = 2
+        this.near = true
+      }
+    } else this.nearSince = null
     if (this.phase === 2 && rest) {
       const duration = t - this.begin
       if (duration >= 0.45 && this.tip - this.begin >= 0.15 && t - this.tip >= 0.12) {
         this.reps.push({
           start: this.begin,
+          estimated: this.near && !this.confirmed,
           turn: this.tip,
           end: t,
           side,

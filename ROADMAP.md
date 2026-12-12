@@ -1,6 +1,6 @@
 # Tafi Fit · Lộ trình phát triển
 
-Ngày lập 12/12/2026 · Đã có bản thử nghiệm 0.5.0, đang chờ đối chứng thực tế · [Về trang dự án](README.md)
+Ngày lập 12/12/2026 · Đã có bản thử nghiệm 0.6.0, đang chờ đối chứng thực tế · [Về trang dự án](README.md)
 
 **Mốc đầu tiên** là mở một video squat đã quay trên điện thoại, nhìn thấy khung xương bám theo người tập và chạm vào từng rep để xem lại. Người dùng chọn bài trước khi phân tích. Video được xử lý trên máy.
 

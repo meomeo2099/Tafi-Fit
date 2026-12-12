@@ -1,3 +1,8 @@
+import { phases, profile, report, gaps, annotate } from './analysis.mjs'
+let chosenSide = null,
+  goal = 0,
+  result = null,
+  cancelExport = null
 import { exercises, labels, bones, visible, measure, framing, Counter } from './engine.mjs'
 const $ = (id) => document.getElementById(id),
   v = $('video'),
@@ -60,6 +65,16 @@ function select(e) {
     [2, 4, 9, 10, 11, 12, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 28, 29].includes(e.id),
   )
   picture($('art'), e)
+  $('pattern').textContent = phases[e.id].join('  →  ') + ' · Cài đặt hiệp'
+  $('guide').textContent =
+    (e.front ? 'Đặt máy đối diện, lấy đủ cả hai bên. ' : 'Đặt máy bên hông, phía tay hoặc chân muốn đo. ') +
+    'Theo dõi ' +
+    labels[e.key].toLowerCase() +
+    ' khi ' +
+    phases[e.id].join(' rồi ').toLowerCase() +
+    '.'
+  $('side').value = ''
+  $('target').value = 0
   scrollTo({ top: 0, behavior: 'smooth' })
 }
 function list() {
@@ -67,7 +82,7 @@ function list() {
   const items = exercises.filter(
     (e) =>
       (filter === 'Tất cả' || e.group === filter) &&
-      norm(e.name + ' ' + e.group).includes(norm($('search').value.trim())),
+      norm(e.name + ' ' + e.group + ' ' + e.muscle).includes(norm($('search').value.trim())),
   )
   $('total').textContent = items.length + ' bài'
   $('list').replaceChildren(...items.map(exerciseRow))
@@ -92,8 +107,9 @@ try {
   history = JSON.parse(localStorage.getItem('sessions') || '[]')
 } catch {}
 async function persist(data) {
-  if (native()) await bridge('history', JSON.stringify(data))
-  else localStorage.setItem('sessions', JSON.stringify(data))
+  if (native()) {
+    if (!(await bridge('history', JSON.stringify(data)))) throw Error('Không lưu được lịch sử')
+  } else localStorage.setItem('sessions', JSON.stringify(data))
   history = data
 }
 async function historyPage() {
@@ -102,16 +118,66 @@ async function historyPage() {
   $('entries').replaceChildren()
   $('clear').hidden = !history.length
   if (!history.length) $('entries').textContent = 'Chưa có buổi tập được lưu.'
-  for (const item of history) {
+  const select = $('exerciseFilter'),
+    current = select.value
+  select.replaceChildren(
+    new Option('Tất cả bài tập', ''),
+    ...[...new Set(history.map((h) => h.name))].map((name) => new Option(name, name)),
+  )
+  select.value = history.some((h) => h.name === current) ? current : ''
+  select.hidden = !history.length
+  select.onchange = historyPage
+  const filtered = history.filter((h) => !select.value || h.name === select.value)
+  $('trends').textContent = ''
+  if (filtered.length) {
+    const total = filtered.reduce((n, h) => n + h.reps.length, 0)
+    const card = document.createElement('p')
+    card.textContent =
+      filtered.length +
+      ' hiệp · ' +
+      total +
+      ' rep · ' +
+      new Set(filtered.map((h) => new Date(h.ts).toDateString())).size +
+      ' ngày tập'
+    $('trends').append(card)
+    if (select.value && filtered.length > 1) {
+      const delta = filtered[0].reps.length - filtered[1].reps.length
+      const change = document.createElement('span')
+      change.textContent = 'Hiệp gần nhất ' + (delta > 0 ? '+' : '') + delta + ' rep so với hiệp trước'
+      const bars = document.createElement('div')
+      bars.className = 'bars'
+      const series = filtered.slice(0, 8).reverse(),
+        max = Math.max(...series.map((h) => h.reps.length), 1)
+      for (const h of series) {
+        const bar = document.createElement('i')
+        bar.style.height = 18 + (55 * h.reps.length) / max + 'px'
+        bar.textContent = h.reps.length
+        bar.title = new Date(h.ts).toLocaleDateString('vi-VN')
+        bars.append(bar)
+      }
+      $('trends').append(change, bars)
+    }
+  }
+  for (const item of filtered) {
     const d = document.createElement('details'),
       s = document.createElement('summary'),
       del = document.createElement('button')
     s.textContent =
       item.name + ' · ' + item.reps.length + ' rep · ' + new Date(item.ts).toLocaleString('vi-VN')
     d.append(s)
+    if (item.coverage != null) {
+      const info = document.createElement('p')
+      info.textContent =
+        'Khung hình rõ ' +
+        item.coverage +
+        '%' +
+        (item.score == null ? '' : ' · Độ đều ' + item.score + '/100') +
+        (item.goal ? ' · Mục tiêu ' + item.goal + ' rep' : '')
+      d.append(info)
+    }
     for (const [i, r] of item.reps.entries()) {
       const p = document.createElement('p')
-      p.textContent = detail(r, i)
+      p.textContent = detail(r, i) + (r.notes?.length ? ' · ' + r.notes.join(' ') : '')
       d.append(p)
     }
     del.textContent = 'Xóa buổi này'
@@ -131,15 +197,27 @@ $('clear').onclick = async () => {
 }
 $('records').onclick = () => (!$('history').hidden ? show('home') : historyPage())
 $('save').onclick = async () => {
+  if ($('save').disabled || !result?.reps.length) return
+  $('save').disabled = true
+  const record = {
+    name: ex.name,
+    ts: Date.now(),
+    reps: result.reps,
+    score: result.score,
+    coverage: result.coverage,
+    goal,
+  }
   try {
     if (native()) history = JSON.parse((await bridge('history')) || '[]')
-    await persist([{ name: ex.name, ts: Date.now(), reps: counter.reps }, ...history])
+    await persist([record, ...history])
     $('save').disabled = true
     notify('Đã lưu số đo trên máy')
   } catch {
+    $('save').disabled = false
     notify('Không lưu được. Kiểm tra dung lượng thiết bị.')
   }
 }
+let allowAudio = false
 let modelPromise,
   stamp = 0,
   epoch = 0,
@@ -195,7 +273,7 @@ function infer(model, t, live) {
   )
   const pts =
     result.landmarks.length === 1 ? result.landmarks[0].map((p) => [p.x, p.y, p.visibility ?? 1]) : []
-  const m = measure(pts, ex, w, h, counter.side)
+  const m = measure(pts, ex, w, h, chosenSide ?? counter.side)
   const issue =
     sum / n < 28
       ? 'Tăng ánh sáng'
@@ -203,14 +281,17 @@ function infer(model, t, live) {
         ? 'Chỉ để một người trong khung'
         : !pts.length
           ? 'Chưa thấy người tập'
-          : framing(pts, ex, m.side, w, h)
+          : framing(pts, ex, m.side, w, h) || (m.value == null ? 'Không đo được góc khớp' : '')
   const f = { t, pts, ...m, issue }
   if (!live || mode === 'record') counter.update(t, issue ? null : m.value, m.side, m.diff)
+  f.info = profile(ex, f, w, h)
   f.count = counter.reps.length
+  f.phase =
+    counter.phase === 2 ? phases[ex.id][1] : counter.phase === 1 && counter.begin < t ? phases[ex.id][0] : ''
   return f
 }
 function paint(c, f) {
-  if (!f) return
+  if (!f || !$('skeleton').checked) return
   const { width: w, height: h } = c.canvas
   const pt = (i) => [f.pts[i][0] * w, f.pts[i][1] * h]
   c.lineWidth = Math.max(2, w / 190)
@@ -227,7 +308,7 @@ function paint(c, f) {
     if (visible(f.pts[i])) {
       c.beginPath()
       c.arc(...pt(i), f.ids.includes(i) ? 6 : 3, 0, Math.PI * 2)
-      c.fillStyle = '#fff'
+      c.fillStyle = f.focus?.includes(i) ? '#ff8d54' : '#fff'
       c.fill()
     }
 }
@@ -237,6 +318,8 @@ function display(f, t) {
   $('angle').textContent = f && !f.issue && f.value != null ? Math.round(f.value) + '°' : '—'
   $('count').textContent = f?.count ?? 0
   $('time').textContent = seconds(t)
+  $('phase').textContent = f && !f.issue ? f.phase || '' : ''
+  if (mode === 'review') $('cursor').style.left = Math.min(100, (t * 100) / Number($('seek').max)) + '%'
 }
 function nearest(t) {
   let lo = 0,
@@ -299,11 +382,19 @@ function reset() {
   if (url) URL.revokeObjectURL(url)
   url = null
   frames = []
+  result = null
+  $('skeleton').checked = true
+  $('sound').checked = false
+  $('audioLabel').hidden = true
   counter = new Counter(ex)
   $('review').hidden = $('camera').hidden = true
+  $('reps').replaceChildren()
+  $('intervals').replaceChildren()
+  $('checks').textContent = ''
   $('countdown').textContent = ''
   $('progress').value = 0
   $('title').textContent = ex.name
+  $('seek').value = 0
   $('joint').textContent = labels[ex.key].toUpperCase()
   $('save').disabled = false
   $('records').disabled = false
@@ -312,6 +403,8 @@ function reset() {
 }
 function init() {
   reset()
+  chosenSide = $('side').value === '' ? null : Number($('side').value)
+  goal = Math.min(200, Math.max(0, Math.floor(Number($('target').value) || 0)))
   show('studio')
   $('records').disabled = true
   status('Đang chuẩn bị nhận diện trên máy…')
@@ -325,6 +418,11 @@ function fail(e, id) {
   notify(e.message || 'Không thể phân tích video')
 }
 $('back').onclick = () => {
+  if (mode === 'record') {
+    stopRecording()
+    return
+  }
+  if (mode === 'stopping') return
   reset()
   show('home')
 }
@@ -336,6 +434,7 @@ $('file').onchange = () => {
 }
 async function analyze(blob, duration = 0) {
   const id = init()
+  allowAudio = !duration
   mode = 'scan'
   try {
     v.src = url = URL.createObjectURL(blob)
@@ -346,6 +445,7 @@ async function analyze(blob, duration = 0) {
       await seek(0)
     }
     const length = isFinite(v.duration) ? v.duration : duration
+    if (!Number.isFinite(length)) throw Error('Không đọc được thời lượng video.')
     if (length < 1 || length > 300) throw Error('Chọn video từ 1 giây đến 5 phút.')
     resize()
     const model = await detector()
@@ -386,7 +486,16 @@ function review(length) {
   $('progress').value = 1
   $('review').hidden = false
   $('seek').max = length
-  const reps = counter.reps
+  result = report(ex, counter.reps, frames)
+  const reps = result.reps
+  for (const r of reps)
+    for (const f of frames)
+      if (f.t >= r.start && f.t <= r.end) {
+        f.focus = r.focus
+        f.phase = phases[ex.id][f.t < r.turn ? 0 : 1]
+      }
+  present(length)
+  $('audioLabel').hidden = !allowAudio || !(v.captureStream || v.mozCaptureStream || window.AudioContext)
   $('count').textContent = reps.length
   $('save').disabled = !reps.length
   const lost = frames.filter((f) => f.issue).length
@@ -406,20 +515,26 @@ function review(length) {
       seconds(mean((r) => r.end - r.start)) +
       ' mỗi rep'
     : 'Chưa thấy chu kỳ đầy đủ. ' + ex.tip
-  const typical = mean((r) => r.range)
+
   $('reps').replaceChildren(
     ...reps.map((r, i) =>
       row(
         'Rep ' + (i + 1) + '  ·  ' + r.extreme + '°',
-        seconds(r.turn - r.start) +
-          ' đi  /  ' +
+        phases[ex.id][0] +
+          ' ' +
+          seconds(r.turn - r.start) +
+          ' / ' +
+          phases[ex.id][1] +
+          ' ' +
           seconds(r.end - r.turn) +
-          ' về' +
-          (reps.length >= 3 && r.range < typical * 0.8 ? ' · Biên độ nhỏ hơn trung bình hiệp' : '') +
-          (ex.front && r.diff ? ' · Lệch tối đa ' + r.diff + '°' : ''),
+          ' · Biên độ ' +
+          r.range +
+          '°' +
+          (r.notes.length ? ' · ' + r.notes.join(' ') : ''),
         '▷  ' + seconds(r.end - r.start),
         async () => {
           v.pause()
+          $('screen').scrollIntoView({ block: 'center' })
           await seek(r.start)
           stopAt = r.end
           speed(0.5)
@@ -428,6 +543,9 @@ function review(length) {
       ),
     ),
   )
+  for (const [i, btn] of [...$('reps').children].entries()) {
+    if (reps[i].notes.length) btn.classList.add('flag')
+  }
   speed(1)
   redraw()
 }
@@ -469,6 +587,7 @@ function redraw() {
     )
   if (!v.paused) raf = requestAnimationFrame(redraw)
 }
+$('skeleton').onchange = redraw
 v.onseeked = redraw
 v.onplay = () => {
   $('play').textContent = 'Dừng'
@@ -544,10 +663,22 @@ async function camera() {
           const t = mode === 'record' ? (now - began) / 1000 : 0
           const f = infer(model, t, true)
           display(f, t)
+          $('checks').textContent =
+            ex.view +
+            ' · ' +
+            (f.issue ? 'Chờ khung hình rõ' : 'Đã nhận diện') +
+            (goal ? ' · Mục tiêu ' + goal + ' rep' : '')
           if (mode === 'record') {
             status('● Đang quay · ' + (f.issue || 'Đã thấy khớp'))
             if (f.issue) speak(f.issue)
-            else if (f.count > frames.at(-1)?.count) speak(String(f.count), true)
+            else if (f.count > (frames.at(-1)?.count ?? 0)) {
+              const lastRep = annotate(ex, counter.reps.at(-1), [...frames, f])
+              const line =
+                goal && goal === f.count
+                  ? 'Đã đạt mục tiêu ' + goal + ' lần'
+                  : String(f.count) + (lastRep.uncertain ? '. Kiểm tra lại góc quay' : '')
+              speak(line, true)
+            }
             frames.push(f)
             if (t >= 298) {
               stopRecording()
@@ -664,7 +795,7 @@ async function deliver(blob) {
       })
       if (!(await bridge('clip', 'data', data))) throw Error('Không lưu được video')
     }
-    await bridge('clip', 'share')
+    if (!(await bridge('clip', 'share'))) throw Error('Không thể mở bảng chia sẻ')
   } else {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
@@ -680,10 +811,11 @@ $('export').onclick = async () => {
   v.pause()
   const current = v.currentTime,
     rate = v.playbackRate,
-    buttons = ['back', 'play', 'speed', 'export', 'save', 'seek'].map($),
+    buttons = ['back', 'play', 'speed', 'export', 'save', 'seek', 'skeleton', 'sound'].map($),
     prior = buttons.map((b) => b.disabled)
   for (const btn of buttons) btn.disabled = true
-  $('reps').inert = true
+  $('reps').inert = $('intervals').inert = true
+  $('screen').scrollIntoView({ block: 'center' })
   let input, r
   try {
     speed(1)
@@ -695,6 +827,7 @@ $('export').onclick = async () => {
       parts = []
     if (!out.captureStream) throw Error('Trình duyệt này chưa hỗ trợ xuất video')
     input = out.captureStream(24)
+    const withAudio = await routeAudio(input)
     r = recorder(input)
     r.ondataavailable = (e) => {
       if (e.data.size) parts.push(e.data)
@@ -730,6 +863,8 @@ $('export').onclick = async () => {
     draw()
     await new Promise((resolve, reject) => {
       const stop = () => {
+        $('cancelExport').hidden = true
+        cancelExport = null
         clearTimeout(timer)
         v.onended = v.onerror = null
         document.removeEventListener('visibilitychange', abort)
@@ -737,6 +872,11 @@ $('export').onclick = async () => {
       const abort = () => {
         stop()
         reject(Error('Đã dừng xuất video. Giữ ứng dụng mở và thử lại.'))
+      }
+      $('cancelExport').hidden = false
+      cancelExport = () => {
+        stop()
+        reject(Error('Đã hủy xuất video'))
       }
       const timer = setTimeout(abort, (v.duration + 25) * 1000)
       v.onended = () => {
@@ -751,9 +891,9 @@ $('export').onclick = async () => {
     if (!parts.length) throw Error('Không tạo được tệp video')
     status('Đang lưu bản có khung xương…')
     await deliver(new Blob(parts, { type: r.mimeType }))
-    status('Đã tạo video có khung xương · Không âm thanh')
+    notify('Đã tạo video · ' + (withAudio ? 'Kèm âm thanh gốc' : 'Không âm thanh'))
   } catch (e) {
-    status(e.message || 'Xuất video không thành công')
+    notify(e.message || 'Xuất video không thành công')
   } finally {
     cancelAnimationFrame(raf)
     if (r?.state === 'recording') r.stop()
@@ -765,13 +905,126 @@ $('export').onclick = async () => {
     mode = 'review'
     writing = false
     buttons.forEach((b, i) => (b.disabled = prior[i]))
-    $('reps').inert = false
+    $('reps').inert = $('intervals').inert = false
+    v.muted = true
+    sourceNode?.disconnect()
     redraw()
   }
 }
+$('cancelExport').onclick = () => cancelExport?.()
 function waitEventLong(recorder) {
   return new Promise((resolve, reject) => {
     recorder.onstop = resolve
     recorder.onerror = () => reject(Error('Lỗi bộ mã hóa video'))
   })
+}
+
+function present(length) {
+  const { score, reps, coverage } = result
+  const uncertain = reps.filter((r) => r.uncertain).length
+  const count = reps.length
+  const metrics = document.createElement('p')
+  metrics.textContent =
+    (goal ? count + '/' + goal + ' rep · ' : '') +
+    (score == null ? 'Chưa đủ 3 rep rõ để so sánh' : 'Độ đều ' + score + '/100') +
+    ' · ' +
+    coverage +
+    '% khung hình rõ'
+  const note = document.createElement('span')
+  note.textContent =
+    (uncertain ? uncertain + ' rep cần xác nhận. ' : '') +
+    'Độ đều so sánh thời gian và biên độ giữa các rep, không phải điểm kỹ thuật.'
+  $('insights').replaceChildren(metrics, note)
+  $('intervals').replaceChildren()
+  const parts = gaps(frames)
+  if (counter.initialPartial?.end)
+    parts.unshift({ ...counter.initialPartial, reason: 'Đoạn đầu thiếu tư thế bắt đầu · chưa tính rep' })
+  if (counter.phase === 2 && counter.begin >= (reps.at(-1)?.end ?? 0))
+    parts.push({ start: counter.begin, end: length, reason: 'Cuối video chưa về tư thế ban đầu' })
+  for (const gap of parts) {
+    const button = document.createElement('button')
+    button.textContent = seconds(gap.start) + ' – ' + seconds(gap.end) + ' · ' + gap.reason
+    button.onclick = () => {
+      v.pause()
+      stopAt = Infinity
+      v.currentTime = gap.start
+      $('screen').scrollIntoView({ block: 'center' })
+    }
+    $('intervals').append(button)
+  }
+  const chart = $('trace'),
+    c = chart.getContext('2d'),
+    w = chart.width,
+    h = chart.height
+  c.clearRect(0, 0, w, h)
+  for (const r of reps) {
+    c.fillStyle = r.notes.length ? '#8153366e' : '#335f436e'
+    c.fillRect((w * r.start) / length, 0, (w * (r.end - r.start)) / length, h)
+  }
+  c.lineWidth = 4
+  c.strokeStyle = '#c4fa63'
+  c.beginPath()
+  let start = true
+  for (const f of frames) {
+    if (f.issue || f.value == null) {
+      start = true
+      continue
+    }
+    const x = (w * f.t) / length,
+      y = 6 + (h - 12) * (1 - f.value / 180)
+    if (start) c.moveTo(x, y)
+    else c.lineTo(x, y)
+    start = false
+  }
+  c.stroke()
+  chart.onclick = (e) => {
+    if (mode !== 'review') return
+    v.pause()
+    stopAt = Infinity
+    v.currentTime = (length * (e.clientX - chart.getBoundingClientRect().left)) / chart.clientWidth
+  }
+}
+
+let mix, sourceNode
+async function routeAudio(input) {
+  if (!$('sound').checked || !allowAudio) return false
+  const capture = v.captureStream || v.mozCaptureStream
+  if (capture) {
+    const tracks = capture.call(v)
+    const audio = tracks.getAudioTracks()[0]
+    tracks.getVideoTracks().forEach((t) => t.stop())
+    if (audio) {
+      input.addTrack(audio)
+      return true
+    }
+    return false
+  }
+  if (!window.AudioContext) return false
+  mix ??= new AudioContext()
+  await mix.resume()
+  sourceNode ??= mix.createMediaElementSource(v)
+  sourceNode.disconnect()
+  const sink = mix.createMediaStreamDestination()
+  sourceNode.connect(sink)
+  v.muted = false
+  input.addTrack(sink.stream.getAudioTracks()[0])
+  return true
+}
+
+// Return control to Flutter only when the start page is already visible.
+window.fitBack = () => {
+  if (writing) {
+    cancelExport?.()
+    return true
+  }
+  if (!$('history').hidden) {
+    show('home')
+    return true
+  }
+  if (!$('studio').hidden) {
+    if (mode === 'record') stopRecording()
+    else if (mode !== 'stopping') $('back').click()
+    return true
+  }
+  return false
 }

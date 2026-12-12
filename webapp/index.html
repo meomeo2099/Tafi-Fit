@@ -31,6 +31,28 @@
           <b id="view"></b>
         </div>
         <p id="tip"></p>
+        <details class="help">
+          <summary id="pattern"></summary>
+          <p id="guide"></p>
+          <p>
+            Quay thử một lần với đủ các khớp trong khung. Đứng yên ở tư thế đầu khoảng một giây trước và sau
+            hiệp. Mỗi video tối đa 5 phút.
+          </p>
+          <label
+            >Chọn bên đo
+            <select id="side">
+              <option value="">Tự động</option>
+              <option value="0">Trái</option>
+              <option value="1">Phải</option>
+            </select></label
+          >
+          <label
+            >Mục tiêu rep <input id="target" type="number" min="0" max="200" value="0" inputmode="numeric"
+          /></label>
+          <p class="note">
+            Đặt 0 để tắt. Khi đạt mục tiêu, máy báo và tiếp tục quay cho đến khi bạn bấm dừng.
+          </p>
+        </details>
         <div class="actions">
           <button id="pick" class="primary">Chọn video</button><button id="live">Mở camera</button>
         </div>
@@ -52,6 +74,7 @@
         <div id="screen">
           <video playsinline muted id="video"></video><canvas id="pose"></canvas>
           <div id="countdown"></div>
+          <div id="phase"></div>
         </div>
         <progress max="1" value="0" id="progress"></progress>
         <div class="stats">
@@ -61,26 +84,43 @@
         </div>
         <div id="status" role="status"></div>
         <div id="camera" hidden>
+          <div id="checks"></div>
           <label><input type="checkbox" id="voice" checked /> Nhắc bằng giọng nói</label>
           <div class="actions">
             <button id="flip">Đổi camera</button><button class="primary" id="record">Tự quay sau 5s</button>
           </div>
         </div>
         <div id="review" hidden>
+          <div class="plot">
+            <canvas
+              id="trace"
+              width="960"
+              height="154"
+              aria-label="Diễn biến góc khớp theo thời gian"
+            ></canvas
+            ><i id="cursor"></i>
+          </div>
           <input id="seek" type="range" min="0" max="1" step=".01" value="0" aria-label="Tua video" />
           <div class="actions">
             <button id="play">Phát</button><button id="speed">1×</button
             ><button id="export">Xuất video</button>
           </div>
+          <div id="settings">
+            <label><input id="skeleton" type="checkbox" checked />Khung xương</label>
+            <label id="audioLabel"><input id="sound" type="checkbox" />Giữ âm thanh gốc</label>
+          </div>
+          <div id="insights"></div>
           <div class="line">
             <h2>Từng lần tập</h2>
             <button id="save">Lưu kết quả</button>
           </div>
           <p id="summary"></p>
           <div id="reps"></div>
+          <div id="intervals"></div>
+          <button id="cancelExport" hidden>Hủy xuất video</button>
           <p class="note">
-            Chạm từng rep để xem chậm. Góc 2D phụ thuộc vị trí camera. Video xuất chỉ có hình và lớp phân
-            tích.
+            Chạm từng rep để xem chậm. Góc 2D phụ thuộc vị trí camera. Màu cam đánh dấu điểm cần xem lại. Các
+            nhận xét dựa trên góc quay, không kết luận động tác đúng hay sai.
           </p>
         </div>
       </section>
@@ -90,6 +130,8 @@
           <button id="clear">Xóa tất cả</button>
         </div>
         <p class="note">Chỉ lưu số đo trên thiết bị này.</p>
+        <select id="exerciseFilter" aria-label="Lọc lịch sử theo bài"></select>
+        <div id="trends"></div>
         <div id="entries"></div>
       </section>
       <div id="toast" hidden role="alert"></div>

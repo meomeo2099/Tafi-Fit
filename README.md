@@ -1,4 +1,4 @@
-# Tafi Fit · 0.5.0 thử nghiệm
+# Tafi Fit · 0.6.0 thử nghiệm
 
 Ứng dụng phân tích video tập gym trên điện thoại. Flutter mở giao diện web cục bộ, MediaPipe Pose Landmarker Lite chạy ngay trên thiết bị. 30 bài có hình minh họa, nhóm cơ mục tiêu, gợi ý đặt máy và bộ đếm dựa trên góc khớp. [Lộ trình và tiêu chí thử nghiệm](ROADMAP.md)
 
@@ -7,13 +7,17 @@
 1. Chọn đúng bài và biến thể trước khi quay. Đặt điện thoại cố định theo hướng dẫn, đủ sáng, chỉ một người trong khung. Hình tô xanh minh họa nhóm cơ mục tiêu, không đo hoạt động cơ thực.
 2. Chọn video dài từ 1 giây đến 5 phút hoặc mở camera. Nếu quay trực tiếp, bấm **Tự quay sau 5s**. Khi đủ điều kiện, bộ đếm bắt đầu. Mất dấu trước khi quay sẽ đặt lại đếm ngược. Có thể đổi camera, hủy hoặc tắt nhắc giọng nói.
 3. Bấm **Dừng và xem** để phân tích lại. Chạm một rep để xem chậm. Góc, biên độ, thời gian và chênh lệch hai bên là ước tính theo mặt phẳng hình ảnh. Hãy thử quay ngang toàn thân cho Squat.
-4. **Lưu kết quả** chỉ lưu số đo. Xóa từng buổi hoặc tất cả trong Lịch sử. **Xuất video** tạo bản có khung xương, không âm thanh, ở tốc độ phát thường. Giữ ứng dụng mở đến khi hiện bảng chia sẻ. Định dạng WebM hoặc MP4 tùy thiết bị.
+4. **Lưu kết quả** chỉ lưu số đo. Xóa từng buổi hoặc tất cả trong Lịch sử. **Xuất video** tạo bản có khung xương, có tùy chọn giữ âm thanh từ video nhập nếu thiết bị hỗ trợ, ở tốc độ phát thường. Giữ ứng dụng mở đến khi hiện bảng chia sẻ. Định dạng WebM hoặc MP4 tùy thiết bị.
+
+## Xem lại hiệp tập
+
+Đặt mục tiêu số rep, chọn bên đo và chạm vào biểu đồ góc để tua. Nhận xét theo rep dựa trên biên độ và thời gian. Chỉ số ổn định cần ít nhất ba rep đủ tin cậy và không đánh giá kỹ thuật. Các đoạn bị cắt giữa động tác được tách riêng. Lọc lịch sử theo bài để xem xu hướng.
 
 ## Phạm vi kiểm thử
 
 - Bản Android thử nghiệm cho ARM64, Android 7.0 trở lên, cần WebView hiện đại hỗ trợ WebGL, WebAssembly và MediaRecorder. Kiểm tra quyền camera nếu không mở được. Khi thiết bị không giải mã được video, thử MP4 H.264. Chưa xác minh trên điện thoại thật.
 - Ứng dụng lấy khoảng 10 mẫu mỗi giây khi phân tích video, lọc góc và xác nhận chu kỳ qua hai ngưỡng. Đo một bên ổn định cho mỗi chu kỳ. Không tự nhận diện bài, không đo tải trọng, không chấm điểm an toàn. Khớp khuất, góc xiên, chuyển động nhanh và máy tập có thể làm kết quả sai. Chưa có bộ đối chứng 20 clip mỗi bài. Chưa đạt chuẩn phát hành 1.0.
-- 32 kiểm thử tự động dùng góc và tọa độ giả lập. Đã thử luồng nhập, camera mô phỏng và xuất video bằng Chromium. Số rep trên video tập thực tế cần tiếp tục kiểm chứng.
+- 70 kiểm thử tự động dùng góc và tọa độ giả lập. Đã thử luồng nhập, camera mô phỏng và xuất video bằng Chromium. Ba clip Pexels dùng để hiệu chỉnh gồm squat 8837221 (5 rep), squat 4838220 (2 rep, một lần ước tính) và chống đẩy 4964649 (3 rep trọn vẹn, đầu clip dở dang). Đây là kết quả quan sát trên Chromium, chưa phải đánh giá độc lập.
 - iOS dùng chung mã nguồn và cần thử trên máy thật. Chưa có IPA ký phân phối.
 - Video và mô hình không gửi lên máy chủ từ bộ phân tích. Flutter chỉ phục vụ tài nguyên ứng dụng trên địa chỉ loopback của máy. Giọng nói phụ thuộc bộ tổng hợp giọng của thiết bị. Tệp xuất có thể nằm trong bộ nhớ đệm khi chia sẻ.
 
@@ -30,7 +34,7 @@ flutter build apk --debug --target-platform android-arm64
 
 Lấy APK ở `build/app/outputs/flutter-apk/app-debug.apk`. Các thư mục nền tảng do Flutter sinh từ mẫu. Script thêm quyền, biểu tượng Android, cấu hình mạng nội bộ và bản sao cục bộ của plugin WebView để tương thích AGP 9. Không sửa bộ nhớ đệm pub dùng chung. Dùng cùng khóa ký nếu muốn cài đè lên một bản trước. GitHub Actions lưu APK thử nghiệm dưới dạng artifact khi workflow Android thành công.
 
-Trên macOS có Xcode, chạy lệnh thiết lập ở trên và `flutter build ios --release --no-codesign` để kiểm tra biên dịch. Cần cấu hình signing trong Xcode để cài lên iPhone. Workflow iOS chỉ chạy khi kích hoạt thủ công.
+Trên macOS có Xcode, chạy lệnh thiết lập ở trên và `flutter build ios --release --no-codesign` để kiểm tra biên dịch. Cần cấu hình signing trong Xcode để cài lên iPhone. GitHub Actions biên dịch cả Android và iOS khi đẩy mã lên main.
 
 ## Thử trên trình duyệt máy phát triển
 
@@ -40,6 +44,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory webapp
 ```
 
 Mở http://127.0.0.1:8000 từ chính máy đó. Nếu triển khai web trên máy khác, camera cần ngữ cảnh an toàn như HTTPS. Không mở trực tiếp index.html bằng file://.
+
+Sau khi thiết lập web, cài Python Playwright, Chromium và FFmpeg để chạy `python3 test/browser.py`. Có thể đặt biến CHROMIUM trỏ đến tệp thực thi. Kiểm thử này dùng tọa độ giả lập để xác minh quy trình trong giao diện.
 
 ## Mã nguồn và tài nguyên
 

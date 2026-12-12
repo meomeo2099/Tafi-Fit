@@ -359,3 +359,128 @@ summary {
     scroll-behavior: auto !important;
   }
 }
+.help {
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.help summary {
+  padding: 10px 0;
+  color: var(--accent);
+}
+.help label {
+  justify-content: space-between;
+  margin: 7px 0;
+}
+select,
+#target {
+  max-width: 100%;
+  border: 1px solid #34443d;
+  background: #1b2420;
+  color: #e7f5eb;
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 16px;
+}
+#target {
+  width: 105px;
+}
+#phase {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  border-radius: 10px;
+  padding: 5px 10px;
+  background: #101614cc;
+  font-size: 13px;
+  color: var(--accent);
+}
+#phase:empty,
+#trends:empty {
+  display: none;
+}
+#checks,
+#settings {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 10px 0;
+}
+#settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.plot {
+  position: relative;
+  margin-top: 14px;
+}
+#trace {
+  width: 100%;
+  display: block;
+  border-radius: 9px;
+  background: #17201d;
+}
+#cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #fff;
+}
+#insights,
+#trends {
+  background: #1a2722;
+  border-radius: 16px;
+  padding: 14px;
+  margin: 12px 0;
+  line-height: 1.5;
+  font-size: 14px;
+}
+#insights p,
+#trends p {
+  margin: 3px 0;
+  color: var(--accent);
+  font-weight: 650;
+}
+#insights span,
+#trends span {
+  font-size: 13px;
+  color: #c3d1ca;
+}
+.row.flag {
+  border-left: 3px solid #ffad73;
+}
+.row.flag span {
+  color: #ffd4aa;
+  line-height: 1.55;
+}
+#intervals button {
+  width: 100%;
+  margin-top: 6px;
+  color: #ffc486;
+}
+.bars {
+  display: flex;
+  gap: 6px;
+  align-items: end;
+  margin-top: 12px;
+}
+.bars i {
+  flex: 1;
+  text-align: center;
+  font: 600 13px system-ui;
+  color: #192016;
+  background: var(--accent);
+  border-radius: 5px;
+}
+#exerciseFilter {
+  width: 100%;
+}
+#cancelExport {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ffc486;
+  z-index: 5;
+}
