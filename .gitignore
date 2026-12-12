@@ -1,0 +1,31 @@
+# Local recordings and datasets
+*.[mM][pP]4
+*.[mM][oO][vV]
+*.m4v
+*.webm
+*.avi
+*.mkv
+recordings/
+datasets/
+private_samples/
+
+# Credentials and signing
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+key.properties
+local.properties
+
+# Flutter and native builds
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+.gradle/
+Pods/
+DerivedData/
+.idea/
+.DS_Store
