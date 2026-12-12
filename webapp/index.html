@@ -16,6 +16,18 @@
           >Tafi Fit</strong
         ><button id="records">Lịch sử</button>
       </header>
+      <div id="account">
+        <div class="line">
+          <select id="who" aria-label="Người đang tập"></select
+          ><button id="manage">Hồ sơ +</button>
+        </div>
+        <div id="nav">
+          <button id="library" class="active">Phân tích</button><button id="today">HLV cá nhân</button
+          ><button id="stats">Số đo</button>
+        </div>
+        <div id="timer" class="line" hidden><b id="remain"></b><button id="skip">Bỏ qua</button></div>
+      </div>
+      <section id="hub" hidden></section>
       <section id="home">
         <div class="hero">
           <div>
@@ -139,6 +151,7 @@
         <div id="trends"></div>
         <div id="entries"></div>
       </section>
+      <footer><span id="owner"></span> · <span id="storage"></span></footer>
       <div id="toast" hidden role="alert"></div>
     </main>
     <script type="module" src="app.mjs"></script>

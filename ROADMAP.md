@@ -1,8 +1,12 @@
 # Tafi Fit · Lộ trình phát triển
 
-Ngày lập 12/12/2026 · Đã có bản thử nghiệm 3.0.0, đang chờ đối chứng thực tế · [Về trang dự án](README.md)
+Ngày lập 12/12/2026 · Đã có bản thử nghiệm 3.1.0, đang chờ đối chứng thực tế · [Về trang dự án](README.md)
 
 **Mốc đầu tiên** là mở một video squat đã quay trên điện thoại, nhìn thấy khung xương bám theo người tập và chạm vào từng rep để xem lại. Người dùng chọn bài trước khi phân tích. Video được xử lý trên máy.
+
+## Phiên bản 3.1 · HLV và theo dõi nhiều người
+
+Đã thêm hồ sơ trên cùng điện thoại, SQLite cục bộ, lịch tập tuần, nhật ký hiệp và tạ, nhắc tập tùy chọn và biểu đồ số đo. Cần kiểm tra quyền thông báo, thời gian nhắc thực tế và việc cập nhật trên điện thoại thật.
 
 ## Phiên bản 3.0 · Mở rộng 100+ bài
 

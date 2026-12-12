@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'store.dart';
+import 'reminders.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -28,7 +30,7 @@ class _Fit extends State<Fit> with WidgetsBindingObserver {
   final voice = FlutterTts();
   String? base;
   File? output;
-  late File sessions;
+  final store = FitStore();
   String? failure;
 
   @override
@@ -48,7 +50,7 @@ class _Fit extends State<Fit> with WidgetsBindingObserver {
   // resources from other processes, and no files on disk are served.
   Future<void> start() async {
     final dir = await getApplicationSupportDirectory();
-    sessions = File('${dir.path}/history.json');
+    await store.open(dir);
     final assets = (await AssetManifest.loadFromAssetBundle(
       rootBundle,
     )).listAssets().where((k) => k.startsWith('webapp/')).toSet();
@@ -108,18 +110,15 @@ class _Fit extends State<Fit> with WidgetsBindingObserver {
   void connect(InAppWebViewController c) {
     controller = c;
     c.addJavaScriptHandler(
-      handlerName: 'history',
+      handlerName: 'profiles',
       callback: (args) async {
-        if (args.isNotEmpty) {
-          final data = args.first as String;
-          if (jsonDecode(data) is! List) return false;
-          final tmp = File('${sessions.path}.tmp');
-          await tmp.writeAsString(data, flush: true);
-          await tmp.rename(sessions.path);
-          return true;
-        }
-        return await sessions.exists() ? await sessions.readAsString() : '[]';
+        if (args.isEmpty) return await store.read();
+        return await store.write(args.first as String);
       },
+    );
+    c.addJavaScriptHandler(
+      handlerName: 'reminders',
+      callback: (args) => schedule(args),
     );
     c.addJavaScriptHandler(
       handlerName: 'speak',

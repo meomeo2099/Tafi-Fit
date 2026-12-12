@@ -46,6 +46,18 @@ def mobile():
     <key>NSPhotoLibraryUsageDescription</key><string>Chọn video tập luyện để đo góc và đếm rep.</string>
     <key>NSMicrophoneUsageDescription</key><string>Trình chọn video của hệ thống có thể yêu cầu mic khi quay phim.</string>
     <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>''')
+    patch(manifest,'<application\n','<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n    <application\n')
+    patch(manifest,'</application>',"""    <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+    </application>""")
+    gradle='android/app/build.gradle.kts'
+    patch(gradle,'compileOptions {','compileOptions {\n        isCoreLibraryDesugaringEnabled = true')
+    patch(gradle,'flutter {','dependencies { coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5") }\n\nflutter {')
     test=root/'test/widget_test.dart'
     if test.exists() and 'counter increments' in test.read_text().lower(): test.unlink()
 

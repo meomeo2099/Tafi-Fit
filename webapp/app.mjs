@@ -1,3 +1,4 @@
+import { initHub, records, saveRecords, resetLink, attach } from './hub.mjs'
 import { phases, profile, report, gaps, annotate } from './analysis.mjs'
 let chosenSide = null,
   goal = 0,
@@ -11,7 +12,11 @@ const $ = (id) => document.getElementById(id),
 const native = () => window.flutter_inappwebview?.callHandler
 const bridge = (key, ...args) => window.flutter_inappwebview.callHandler(key, ...args)
 const show = (id) => {
-  for (const k of ['home', 'studio', 'history']) $(k).hidden = id !== k
+  for (const k of ['home', 'studio', 'history', 'hub']) $(k).hidden = id !== k
+  $('account').hidden = id === 'studio'
+  if (id !== 'hub')
+    for (const b of document.querySelectorAll('#nav button'))
+      b.classList.toggle('active', id === 'home' && b.id === 'library')
   $('records').textContent = id === 'history' ? 'Trang chủ' : 'Lịch sử'
   scrollTo(0, 0)
 }
@@ -53,6 +58,7 @@ function exerciseRow(e) {
   return btn
 }
 function select(e) {
+  resetLink()
   ex = e
   $('group').textContent = e.group.toUpperCase() + '  /  ' + String(e.id + 1).padStart(2, '0')
   $('name').textContent = e.name
@@ -113,18 +119,9 @@ for (const g of ['Tất cả', ...new Set(exercises.map((e) => e.group))]) {
 $('search').oninput = list
 select(ex)
 list()
-let history = []
-try {
-  history = JSON.parse(localStorage.getItem('sessions') || '[]')
-} catch {}
-async function persist(data) {
-  if (native()) {
-    if (!(await bridge('history', JSON.stringify(data)))) throw Error('Không lưu được lịch sử')
-  } else localStorage.setItem('sessions', JSON.stringify(data))
-  history = data
-}
+const persist = saveRecords
 async function historyPage() {
-  if (native()) history = JSON.parse((await bridge('history')) || '[]')
+  const history = records()
   show('history')
   $('entries').replaceChildren()
   $('clear').hidden = !history.length
@@ -201,7 +198,7 @@ async function historyPage() {
   }
 }
 $('clear').onclick = async () => {
-  if (confirm('Xóa toàn bộ kết quả đã lưu?')) {
+  if (confirm('Xóa lịch sử phân tích của hồ sơ đang chọn? Nhật ký HLV vẫn được giữ.')) {
     await persist([])
     historyPage()
   }
@@ -219,10 +216,10 @@ $('save').onclick = async () => {
     goal,
   }
   try {
-    if (native()) history = JSON.parse((await bridge('history')) || '[]')
-    await persist([record, ...history])
+    const linked = await attach(record)
+    if (!linked) await persist([record, ...records()])
     $('save').disabled = true
-    notify('Đã lưu số đo trên máy')
+    notify(linked ? 'Đã ghi hiệp vào lịch và lịch sử' : 'Đã lưu phân tích trên máy')
   } catch {
     $('save').disabled = false
     notify('Không lưu được. Kiểm tra dung lượng thiết bị.')
@@ -1028,7 +1025,7 @@ window.fitBack = () => {
     cancelExport?.()
     return true
   }
-  if (!$('history').hidden) {
+  if (!$('history').hidden || !$('hub').hidden) {
     show('home')
     return true
   }
@@ -1039,3 +1036,13 @@ window.fitBack = () => {
   }
   return false
 }
+
+document.querySelector('main').inert = true
+initHub({ show, notify, select })
+  .then(() => {
+    document.querySelector('main').inert = false
+  })
+  .catch(() => {
+    document.querySelector('main').textContent =
+      'Không mở được dữ liệu. Hãy đóng và mở lại Tafi Fit. Dữ liệu cũ chưa bị ghi đè.'
+  })

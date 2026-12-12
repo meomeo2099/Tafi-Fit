@@ -505,3 +505,140 @@ select,
 #name {
   overflow-wrap: anywhere;
 }
+#account {
+  margin-bottom: 16px;
+}
+#who {
+  flex: 1;
+  min-width: 0;
+}
+#nav,
+.week,
+.grid {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 12px 0;
+}
+#nav button,
+.week button {
+  font-size: 13px;
+  padding: 9px 1px;
+}
+.week {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+#hub .grid label,
+#hub label:has(#personName) {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: #c6d6d0;
+  min-width: 0;
+}
+#hub input:not([type='checkbox']),
+#hub select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+#hub .line input,
+#hub .line select {
+  width: auto;
+  max-width: 56%;
+  padding: 10px 6px;
+}
+#hub input[type='checkbox'] {
+  width: 18px;
+  min-height: 18px;
+  margin: 0;
+}
+#hub .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#hub .chips label {
+  margin: 0;
+  padding: 9px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--panel);
+  border-radius: 12px;
+  font-size: 14px;
+  min-height: 44px;
+}
+.panel,
+#timer {
+  background: #1a2822;
+  border: 1px solid #35463e;
+  border-radius: 18px;
+  padding: 16px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+#hub .current {
+  border-color: var(--accent);
+}
+#hub .current b,
+#hub strong,
+#remain {
+  color: var(--accent);
+}
+#hub .panel p {
+  margin: 9px 0;
+}
+#hub .panel small {
+  display: block;
+  margin-bottom: 10px;
+}
+#graph {
+  width: 100%;
+  height: auto;
+  position: static;
+}
+#timer {
+  padding: 6px 12px;
+}
+.danger {
+  color: #ffab99;
+}
+footer {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+  margin-top: 24px;
+}
+.worked {
+  display: flex;
+  gap: 8px;
+  overflow: auto;
+  max-width: 100%;
+  margin: 12px 0;
+}
+.worked div {
+  color: var(--accent);
+  font-size: 12px;
+  text-align: center;
+}
+.worked i {
+  display: block;
+  width: 58px;
+  height: 58px;
+  border-radius: 12px;
+  background-size: 300% 200%;
+  margin-bottom: 4px;
+}
+#hub .auto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
