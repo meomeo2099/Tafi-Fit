@@ -2,6 +2,8 @@
 
 Ứng dụng điện thoại phân tích động tác tập gym từ video. Dự án đang ở bước khởi tạo, chưa có bản cài đặt.
 
+[Xem lộ trình phát triển, hướng dẫn quay và tiêu chí kiểm thử](ROADMAP.md)
+
 ## Mục tiêu bản thử nghiệm 0.1
 
 Người tập chọn một video squat quay ngang, thấy khung xương vẽ trên video và xem lại từng lần tập.
