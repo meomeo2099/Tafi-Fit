@@ -1,3 +1,9 @@
+# 4.1 • Native beta
+
+Giao diện Dart, CameraX/AVFoundation và ML Kit native. Xem README để biết giới hạn hiện tại. Tiếp theo cần đo FPS trên thiết bị, đối chiếu video có nhãn và khôi phục chức năng xuất overlay.
+
+## Lịch sử trước 4.1
+
 # Tafi Fit · Lộ trình phát triển
 
 Ngày lập 12/12/2026 · Đã có bản thử nghiệm 4.0.0, đang chờ đối chứng thực tế · [Về trang dự án](README.md)

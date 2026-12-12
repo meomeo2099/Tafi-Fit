@@ -1,14 +1,16 @@
 name: tafi_fit
 description: Tafi Fit offline pose analysis
 publish_to: none
-version: 4.0.0+5
+version: 4.1.0+6
 environment:
   sdk: '>=3.8.0 <4.0.0'
 dependencies:
   flutter:
     sdk: flutter
-  flutter_inappwebview: ^6.1.5
-  permission_handler: ^12.0.0
+  camera: ^0.12.0
+  google_mlkit_pose_detection: 0.14.1
+  image_picker: ^1.2.0
+  video_player: ^2.10.0
   sqflite: ^2.4.2
   flutter_local_notifications: ^19.5.0
   timezone: ^0.10.1
@@ -16,9 +18,11 @@ dependencies:
   flutter_tts: ^4.2.3
   share_plus: ^11.1.0
   path_provider: ^2.1.5
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
 flutter:
+  uses-material-design: true
   assets:
-    - webapp/
+    - assets/moves.json
     - webapp/art/
-    - webapp/vendor/
-    - webapp/vendor/wasm/
