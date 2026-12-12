@@ -1,4 +1,4 @@
-name: Check 4.1.1 launch
+name: Compare signed Android releases
 on:
   push:
     branches: [test/startup-411]
@@ -15,31 +15,40 @@ jobs:
           name: Tafi-Fit-4.1.1-Android-Universal
           github-token: ${{ github.token }}
           run-id: 48958886802
+      - uses: actions/download-artifact@v4
+        with:
+          name: Tafi-Fit-4.1.2-Android-Universal
+          github-token: ${{ github.token }}
+          run-id: 48970525050
       - name: Test startup on Android 14
         shell: bash
         run: |
           set -eu
-          sudo chmod 666 /dev/kvm
+          sudo chown "$USER" /dev/kvm
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "system-images;android-34;google_apis;x86_64" >/dev/null
           echo no | avdmanager create avd --force -n fit -k "system-images;android-34;google_apis;x86_64"
-          emulator @fit -no-snapshot -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -camera-back none -camera-front none >emu.log 2>&1 &
-          trap 'tail -20 emu.log; adb logcat -d -s AndroidRuntime:E flutter:E libc:F DEBUG:F TafiFit:I | tail -100' EXIT
+          emulator -list-avds
+          emulator @fit -no-snapshot -no-window -no-audio -no-boot-anim -gpu swiftshader -camera-back none -camera-front none >emu.log 2>&1 &
+          trap 'tail -20 emu.log; timeout 15 adb logcat -d -s AndroidRuntime:E flutter:E libc:F DEBUG:F TafiFit:I | tail -100' EXIT
           timeout 150 adb wait-for-device
           timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
           adb shell input keyevent 82
-          adb install -r Tafi-Fit-4.1.1-Universal.apk
-          pkg=vn.tafi.tafi_fit.native411
-          for attempt in 1 2; do
-            adb shell am force-stop "$pkg"
-            adb shell am start -W -n "$pkg/vn.tafi.tafi_fit.MainActivity"
-            sleep 10
+          for attempt in 2 1; do
+            apk=Tafi-Fit-4.1.$attempt-Universal.apk
+            pkg=vn.tafi.tafi_fit.native41$attempt
+            adb install -r "$apk"
+            adb logcat -c
+            adb shell am start -W -n "$pkg/vn.tafi.tafi_fit.MainActivity" || true
+            sleep 12
             adb exec-out screencap -p > "start-$attempt.png"
-            adb shell uiautomator dump /sdcard/view.xml
-            adb shell cat /sdcard/view.xml > view.xml
-            head -c 800 view.xml
-            adb shell pidof "$pkg"
-            grep -qE "HLV|Squat|Thư viện|Bài tập" view.xml
+            adb logcat -d -s AndroidRuntime:E flutter:E libc:F DEBUG:F TafiFit:I > "run-$attempt.log"
+            tail -50 "run-$attempt.log"
+            adb shell pidof "$pkg" || true
+            adb shell am force-stop "$pkg"
           done
       - uses: actions/upload-artifact@v4
         if: always()
@@ -47,5 +56,5 @@ jobs:
           name: startup-android
           path: |
             start-*.png
-            view.xml
+            run-*.log
             emu.log
