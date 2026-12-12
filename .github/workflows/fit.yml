@@ -33,7 +33,6 @@ jobs:
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
   ios:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 35
     steps:
@@ -44,3 +43,9 @@ jobs:
           channel: stable
       - run: python3 tool/setup.py
       - run: flutter build ios --no-codesign --release
+      - run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app Tafi-Fit-iOS-unsigned.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tafi-Fit-iOS-unsigned
+          path: Tafi-Fit-iOS-unsigned.zip
+          if-no-files-found: error
