@@ -20,6 +20,16 @@ class MainActivity : FlutterActivity() {
     }
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        MethodChannel(engine.dartExecutor.binaryMessenger, "tafi/startup").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "supportDirectory" -> result.success(applicationContext.filesDir.absolutePath)
+                "homeReady" -> {
+                    android.util.Log.i("TafiFit", "Home ready")
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(engine.dartExecutor.binaryMessenger, "tafi/frames").setMethodCallHandler { call, result ->
             decoder.execute {
                 try {

@@ -1,8 +1,12 @@
-# Tafi Fit 4.1.1 • Native beta
+# Tafi Fit 4.1.2 • Native beta
 
 Flutter vẽ trực tiếp giao diện. Dart tính góc và đếm rep. CameraX trên Android và AVFoundation trên iOS cung cấp hình ảnh cho ML Kit Pose Detection native thông qua plugin Flutter. Kotlin và Swift đọc khung hình video đã lưu trên luồng riêng. Không khởi chạy máy chủ cục bộ, trình duyệt, WebView, JavaScript hay mô hình WASM.
 
-Ứng dụng dùng SQLite riêng trên máy. Bản thử Android `vn.tafi.tafi_fit.native411` cài song song với 4.1.0 vì chưa có khóa ký cũ. Giữ ứng dụng cũ để xem dữ liệu trước đây. Bản release CI dùng chữ ký thử nghiệm của máy build, chưa có khóa cập nhật cố định. iOS cần ký bằng Xcode.
+Ứng dụng dùng SQLite riêng trên máy. Bản thử Android `vn.tafi.tafi_fit.native412` cài song song với 4.1.1 vì chưa có khóa ký cũ. Giữ ứng dụng cũ để xem dữ liệu trước đây. Bản release CI dùng chữ ký thử nghiệm của máy build, chưa có khóa cập nhật cố định. iOS cần ký bằng Xcode.
+
+## Khởi động 4.1.2
+
+Hiện giao diện trước khi đọc dữ liệu. Mỗi bước nạp có giới hạn thời gian và thông báo lỗi riêng. Android dùng thư mục filesDir của ứng dụng qua Kotlin và tắt Impeller để thử tương thích đồ họa. CI kiểm tra mở APK hai lần trên máy ảo Android 14. Chưa kiểm chứng riêng trên MIUI hoặc HyperOS.
 
 ## Đếm rep 4.1.1
 
@@ -27,7 +31,7 @@ Dùng Flutter 3.50.3, Java 21, iOS từ 15.5. Chạy trong bản sao sạch. Th�
 ```sh
 python3 tool/setup.py
 dart analyze lib
-flutter test test/native_test.dart test/rep_test.dart
+flutter test test/native_test.dart test/rep_test.dart test/startup_test.dart
 flutter build apk --release --target-platform android-arm,android-arm64,android-x64
 # macOS, CocoaPods
 flutter config --no-enable-swift-package-manager

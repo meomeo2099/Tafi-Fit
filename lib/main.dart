@@ -34,51 +34,151 @@ void toast(String message) => messenger.currentState
   ?..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(message)));
 String day(DateTime d) => d.toIso8601String().split('T').first;
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  try {
-    moves =
-        (jsonDecode(await rootBundle.loadString('assets/moves.json')) as List)
-            .cast<Data>();
-    await store.open(await getApplicationSupportDirectory());
-    final state = jsonDecode(await store.read());
-    runApp(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        scaffoldMessengerKey: messenger,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: lime,
-            brightness: Brightness.dark,
-            primary: lime,
-            surface: const Color(0xff0e1513),
-          ),
-          inputDecorationTheme: const InputDecorationTheme(
-            filled: true,
-            fillColor: tile,
-            border: OutlineInputBorder(
-              borderSide: BorderSide.none,
-              borderRadius: BorderRadius.all(Radius.circular(14)),
-            ),
-          ),
-          navigationBarTheme: const NavigationBarThemeData(
-            backgroundColor: tile,
-            indicatorColor: Color(0xff416325),
-          ),
-          filledButtonTheme: FilledButtonThemeData(
-            style: FilledButton.styleFrom(minimumSize: const Size(44, 50)),
+  runApp(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: messenger,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: lime,
+          brightness: Brightness.dark,
+          primary: lime,
+          surface: const Color(0xff0e1513),
+        ),
+        inputDecorationTheme: const InputDecorationTheme(
+          filled: true,
+          fillColor: tile,
+          border: OutlineInputBorder(
+            borderSide: BorderSide.none,
+            borderRadius: BorderRadius.all(Radius.circular(14)),
           ),
         ),
-        home: Home(state),
+        navigationBarTheme: const NavigationBarThemeData(
+          backgroundColor: tile,
+          indicatorColor: Color(0xff416325),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(minimumSize: const Size(44, 50)),
+        ),
       ),
-    );
-  } catch (e) {
-    runApp(
-      MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: Text('Không mở được dữ liệu. Hãy khởi động lại.\n$e'),
+      home: const Startup(),
+    ),
+  );
+}
+
+// Render immediately, even when storage or a platform channel is slow.
+class Startup extends StatefulWidget {
+  const Startup({super.key});
+  @override
+  State<Startup> createState() => _Startup();
+}
+
+class _Startup extends State<Startup> {
+  static const platform = MethodChannel('tafi/startup');
+  Future<Directory> directory() async {
+    if (!Platform.isAndroid) return getApplicationSupportDirectory();
+    final path = await platform.invokeMethod<String>('supportDirectory');
+    if (path == null || path.isEmpty)
+      throw StateError('Không tìm thấy thư mục ứng dụng');
+    return Directory(path);
+  }
+
+  String stage = 'Khởi động';
+  String? error;
+  Data? ready;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) load();
+    });
+  }
+
+  Future<void> load() async {
+    try {
+      // Orientation is a preference. A missing reply must not block startup.
+      unawaited(
+        SystemChrome.setPreferredOrientations([
+          DeviceOrientation.portraitUp,
+        ]).timeout(const Duration(seconds: 3)).catchError((Object e) {
+          debugPrint('Orientation: $e');
+        }),
+      );
+      setState(() => stage = 'Đọc thư viện bài tập');
+      moves =
+          (jsonDecode(
+                    await rootBundle
+                        .loadString('assets/moves.json')
+                        .timeout(const Duration(seconds: 8)),
+                  )
+                  as List)
+              .cast<Data>();
+      if (!mounted) return;
+      setState(() => stage = 'Mở thư mục dữ liệu');
+      final dir = await directory().timeout(const Duration(seconds: 8));
+      if (!mounted) return;
+      setState(() => stage = 'Mở cơ sở dữ liệu');
+      await store.open(dir).timeout(const Duration(seconds: 12));
+      if (!mounted) return;
+      setState(() => stage = 'Đọc hồ sơ');
+      final state =
+          jsonDecode(await store.read().timeout(const Duration(seconds: 12)))
+              as Data;
+      if (!mounted) return;
+      setState(() => ready = state);
+      if (Platform.isAndroid) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted)
+            unawaited(
+              platform.invokeMethod<void>('homeReady').catchError((Object e) {
+                debugPrint('Startup diagnostic: $e');
+              }),
+            );
+        });
+      }
+    } catch (e, st) {
+      debugPrint('Tafi Fit / $stage: $e\n$st');
+      if (mounted)
+        setState(
+          () => error = e is TimeoutException
+              ? 'Quá thời gian chờ'
+              : e.toString(),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (ready != null) return Home(ready!);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.fitness_center, color: lime, size: 48),
+                const SizedBox(height: 16),
+                heading('Tafi Fit 4.1.2'),
+                const SizedBox(height: 24),
+                if (error == null) const LinearProgressIndicator(color: lime),
+                const SizedBox(height: 16),
+                Text(stage),
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  SelectableText(error!, textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Chụp lại thông báo này, sau đó đóng hẳn ứng dụng và mở lại.',
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
